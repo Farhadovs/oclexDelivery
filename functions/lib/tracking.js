@@ -18,3 +18,7 @@ export async function recordPaidBooking(db, session) {
   ]);
   return token;
 }
+
+export async function etaTableExists(db) {
+  return Boolean(await db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'delivery_eta'").first());
+}

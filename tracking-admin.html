@@ -193,6 +193,56 @@
     }
   }
 
+  function etaEditor(delivery) {
+    const form = document.createElement('form');
+    form.className = 'mt-4 flex flex-wrap items-end gap-3 border-t pt-4';
+    function timeField(label, value) {
+      const wrapper = document.createElement('label');
+      wrapper.className = 'text-sm font-semibold';
+      wrapper.textContent = label;
+      const input = document.createElement('input');
+      input.className = 'block rounded-lg border border-zinc-300 p-2';
+      input.type = 'datetime-local';
+      input.value = value || '';
+      input.required = true;
+      wrapper.append(input);
+      form.append(wrapper);
+      return input;
+    }
+    const start = timeField('ETA from (UK time)', delivery.eta_start);
+    const end = timeField('ETA to (UK time)', delivery.eta_end);
+    start.addEventListener('change', () => {
+      if (!start.value || end.value) return;
+      const later = new Date(Date.parse(start.value + 'Z') + 30 * 60000);
+      if (Number.isFinite(later.getTime())) end.value = later.toISOString().slice(0, 16);
+    });
+    const save = document.createElement('button');
+    save.className = 'button';
+    save.textContent = 'Save ETA';
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.className = 'underline';
+    clear.textContent = 'Clear ETA';
+    clear.hidden = !delivery.eta_start;
+    async function submit(from, to) {
+      save.disabled = clear.disabled = true;
+      try {
+        await adminRequest({ action: 'eta', token: delivery.token, start: from, end: to });
+        start.value = from;
+        end.value = to;
+        delivery.eta_start = from;
+        delivery.eta_end = to;
+        clear.hidden = !from;
+        message.textContent = from ? 'ETA saved.' : 'ETA cleared.';
+      } catch (error) { message.textContent = error.message; }
+      finally { save.disabled = clear.disabled = false; }
+    }
+    form.addEventListener('submit', event => { event.preventDefault(); submit(start.value, end.value); });
+    clear.addEventListener('click', () => submit('', ''));
+    form.append(save, clear);
+    return form;
+  }
+
   function renderDeliveries(data) {
     list.replaceChildren();
     counts.replaceChildren();
@@ -261,6 +311,7 @@
       save.textContent = 'Save status';
       row.append(select, save, link, copy);
       card.append(summary, details, row);
+      if (delivery.status !== 4) card.append(etaEditor(delivery));
       card.addEventListener('toggle', () => {
         if (card.open && !details.hasChildNodes()) showDetails(delivery, details);
       });

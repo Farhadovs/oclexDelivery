@@ -1,4 +1,4 @@
-import { recordPaidBooking, reply, statuses } from '../lib/tracking.js';
+import { etaTableExists, recordPaidBooking, reply, statuses } from '../lib/tracking.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env.TRACKING_DB) return reply({ error: 'Tracking is temporarily unavailable.' }, 503);
@@ -20,7 +20,9 @@ export async function onRequestPost({ request, env }) {
     const row = await env.TRACKING_DB.prepare('SELECT reference, status, updated_at FROM deliveries WHERE token = ?')
       .bind(body.token).first();
     if (!row) return reply({ error: 'Delivery not found. Check your tracking link or contact dispatch.' }, 404);
-    return reply({ reference: row.reference, stage: row.status, status: statuses[row.status], updatedAt: row.updated_at });
+    const eta = row.status !== 4 && await etaTableExists(env.TRACKING_DB)
+      ? await env.TRACKING_DB.prepare('SELECT starts, ends, updated_at FROM delivery_eta WHERE token = ?').bind(body.token).first() : null;
+    return reply({ eta: eta ?? null, reference: row.reference, stage: row.status, status: statuses[row.status], updatedAt: row.updated_at });
   } catch {
     return reply({ error: 'Tracking is temporarily unavailable.' }, 503);
   }

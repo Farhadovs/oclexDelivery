@@ -87,6 +87,7 @@
     <p id="tracking-message" role="status">Open the private tracking link from your booking confirmation to see the latest update.</p>
     <div id="tracking-result" class="mt-6 hidden rounded-2xl border border-zinc-200 bg-white p-5">
       <h2 id="tracking-reference"></h2>
+      <p id="tracking-eta" class="font-semibold"></p>
       <p id="tracking-updated"></p>
       <ol id="tracking-stages" class="mt-4 space-y-2"></ol>
     </div>
@@ -110,6 +111,15 @@
       document.getElementById('tracking-updated').textContent = 'Last updated ' + new Intl.DateTimeFormat('en-GB', {
         dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London'
       }).format(new Date(data.updatedAt));
+      const eta = document.getElementById('tracking-eta');
+      if (data.eta) {
+        const clock = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+        const updated = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' });
+        eta.textContent = 'Estimated delivery: ' + clock.formatRange(new Date(data.eta.starts + 'Z'), new Date(data.eta.ends + 'Z')) +
+          ' UK time · Updated ' + updated.format(new Date(data.eta.updated_at));
+      } else if (data.stage !== 4) {
+        eta.textContent = 'ETA pending';
+      }
       stages.forEach((stage, index) => {
         const item = document.createElement('li');
         item.textContent = stage;

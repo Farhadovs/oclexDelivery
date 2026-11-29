@@ -1,5 +1,5 @@
 import { currentSession, sameOrigin } from '../lib/dispatch-auth.js';
-import { reply, statuses } from '../lib/tracking.js';
+import { etaTableExists, reply, statuses } from '../lib/tracking.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env.TRACKING_DB) return reply({ error: 'Tracking admin is unavailable.' }, 503);
@@ -18,14 +18,37 @@ export async function onRequestPost({ request, env }) {
       const size = 25;
       const where = 'WHERE (? IS NULL OR status = ?) AND instr(reference, ?) > 0';
       const db = env.TRACKING_DB;
+      const etaFields = await etaTableExists(db)
+        ? ', (SELECT starts FROM delivery_eta WHERE token = deliveries.token) AS eta_start, (SELECT ends FROM delivery_eta WHERE token = deliveries.token) AS eta_end' : '';
       const [aggregate, matching, jobs] = await db.batch([
         db.prepare('SELECT status, COUNT(*) AS count FROM deliveries GROUP BY status'),
         db.prepare('SELECT COUNT(*) AS count FROM deliveries ' + where).bind(stage, stage, reference),
-        db.prepare('SELECT token, reference, status, updated_at FROM deliveries ' + where +
+        db.prepare('SELECT token, reference, status, updated_at' + etaFields + ' FROM deliveries ' + where +
           ' ORDER BY updated_at DESC, token DESC LIMIT ? OFFSET ?').bind(stage, stage, reference, size, page * size)
       ]);
       const counts = statuses.map((_, index) => aggregate.results.find(row => row.status === index)?.count ?? 0);
       return reply({ deliveries: jobs.results, counts, matching: matching.results[0].count, page, size });
+    }
+    if (body?.action === 'eta') {
+      const { token, start, end } = body;
+      if (typeof token !== 'string' || !/^[0-9a-f-]{36}$/.test(token)) return reply({ error: 'Invalid delivery.' }, 400);
+      const clear = start === '' && end === '';
+      const valid = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) &&
+        Number.isFinite(Date.parse(value + 'Z')) && new Date(value + 'Z').toISOString().slice(0, 16) === value;
+      if (!clear && (!valid(start) || !valid(end) || end <= start)) {
+        return reply({ error: 'Enter a valid start and a later end time in UK time.' }, 400);
+      }
+      const db = env.TRACKING_DB;
+      await db.prepare('CREATE TABLE IF NOT EXISTS delivery_eta (token TEXT PRIMARY KEY, starts TEXT NOT NULL, ends TEXT NOT NULL, updated_at TEXT NOT NULL)').run();
+      const job = await db.prepare('SELECT status FROM deliveries WHERE token = ?').bind(token).first();
+      if (!job || job.status === 4) return reply({ error: 'ETA can only be updated for an active booking.' }, 409);
+      if (clear) {
+        await db.prepare('DELETE FROM delivery_eta WHERE token = ?').bind(token).run();
+      } else {
+        await db.prepare('INSERT INTO delivery_eta VALUES (?, ?, ?, ?) ON CONFLICT(token) DO UPDATE SET starts = excluded.starts, ends = excluded.ends, updated_at = excluded.updated_at')
+          .bind(token, start, end, new Date().toISOString()).run();
+      }
+      return reply({ saved: true });
     }
     if (body?.action === 'details') {
       if (typeof body.token !== 'string' || !/^[0-9a-f-]{36}$/.test(body.token)) return reply({ error: 'Invalid delivery.' }, 400);
