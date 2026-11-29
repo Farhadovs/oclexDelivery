@@ -892,10 +892,8 @@
         return;
       }
 
-      const refCode = "OCX-" + Math.floor(1000 + Math.random() * 9000);
       const dispatchNotes = `Collection: ${q.collectionLabel}; Delivery phone: ${q.deliveryPhone}. ${q.bookingNotes}`;
-      const payload = { ref: refCode, ...q, bookingNotes: dispatchNotes };
-      localStorage.setItem(`oclex_booking_${refCode}`, JSON.stringify(payload));
+      const payload = { ...q, bookingNotes: dispatchNotes };
       saveDraft();
 
       const btn = document.getElementById("bookBtn");
@@ -910,6 +908,9 @@
         });
         const data = await res.json();
         if (!res.ok || !data.url) throw new Error(data.error || "Could not start payment");
+        if (data.ref) {
+          try { localStorage.setItem(`oclex_booking_${data.ref}`, JSON.stringify(payload)); } catch {}
+        }
         window.location.href = data.url;
       } catch (err) {
         btn.disabled = false;

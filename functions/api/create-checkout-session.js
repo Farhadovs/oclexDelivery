@@ -16,7 +16,6 @@ export async function onRequestPost(context) {
 
     const body = await request.json();
     const {
-      ref,
       pickup,
       pickupPostcode,
       dropoff,
@@ -32,13 +31,15 @@ export async function onRequestPost(context) {
     } = body;
 
     const amountPence = Math.round(Number(totalPrice) * 100);
-    if (!ref || !pickup || !dropoff || !customerName || !customerContact || !parcelDetails || !amountPence || amountPence < 100) {
+    if (!pickup || !dropoff || !customerName || !customerContact || !parcelDetails || !amountPence || amountPence < 100) {
       return new Response(
         JSON.stringify({ error: 'Missing required booking details or invalid price.' }),
         { status: 400, headers: jsonHeaders }
       );
     }
 
+    const random = crypto.getRandomValues(new Uint8Array(10));
+    const ref = 'OCX-' + Array.from(random, byte => byte.toString(16).padStart(2, '0')).join('').toUpperCase();
     const origin = new URL(request.url).origin;
     const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerContact.trim());
 
@@ -108,7 +109,7 @@ export async function onRequestPost(context) {
     }
 
     return new Response(
-      JSON.stringify({ url: stripeData.url, id: stripeData.id }),
+      JSON.stringify({ url: stripeData.url, id: stripeData.id, ref }),
       { status: 200, headers: jsonHeaders }
     );
   } catch (err) {

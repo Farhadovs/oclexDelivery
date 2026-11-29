@@ -1,3 +1,6 @@
+export const legacyReference = /^OCX-\d{4}$/;
+export const privateReference = /^OCX-[A-F0-9]{20}$/;
+
 export const statuses = ['Booking received', 'Driver assigned', 'Collected', 'Out for delivery', 'Delivered'];
 
 export function reply(body, status = 200) {
@@ -8,7 +11,7 @@ export async function recordPaidBooking(db, session) {
   const token = session.metadata?.tracking_token;
   const reference = session.metadata?.booking_ref;
   if (session.mode !== 'payment' || session.payment_status !== 'paid' ||
-      !/^OCX-\d{4}$/.test(reference || '') || !/^[0-9a-f-]{36}$/.test(token || '')) return null;
+      !(legacyReference.test(reference || '') || privateReference.test(reference || '')) || !/^[0-9a-f-]{36}$/.test(token || '')) return null;
   if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(session.id || '')) return null;
   await db.prepare('CREATE TABLE IF NOT EXISTS delivery_sessions (token TEXT PRIMARY KEY, session_id TEXT NOT NULL)').run();
   await db.batch([

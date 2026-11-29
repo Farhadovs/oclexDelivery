@@ -1,4 +1,4 @@
-import { etaTableExists, recordPaidBooking, reply, statuses } from '../lib/tracking.js';
+import { legacyReference, privateReference, etaTableExists, recordPaidBooking, reply, statuses } from '../lib/tracking.js';
 
 function phoneDigits(value) {
   if (typeof value !== 'string' || !/^[+0-9 ()-]{7,40}$/.test(value)) return '';
@@ -10,10 +10,15 @@ function phoneDigits(value) {
 
 async function findBooking(request, env, body) {
   const reference = typeof body.reference === 'string' ? body.reference.trim().toUpperCase() : '';
-  const phone = phoneDigits(body.phone);
-  if (!/^OCX-\d{4}$/.test(reference) || !phone) return reply({ error: 'Enter your OCX booking reference and the mobile number on the booking.' }, 400);
-  if (!env.STRIPE_SECRET_KEY) return reply({ error: 'Tracking is temporarily unavailable.' }, 503);
   const db = env.TRACKING_DB;
+  const noMatch = () => reply({ error: 'We couldn’t match those details. Check your booking reference or contact dispatch.' }, 404);
+  if (privateReference.test(reference)) {
+    const { results } = await db.prepare('SELECT token FROM deliveries WHERE reference = ? LIMIT 2').bind(reference).all();
+    return results.length === 1 ? deliveryStatus(db, results[0].token) : noMatch();
+  }
+  const phone = phoneDigits(body.phone);
+  if (!legacyReference.test(reference) || !phone) return reply({ error: 'Enter your OCX booking reference and the mobile number on the booking.' }, 400);
+  if (!env.STRIPE_SECRET_KEY) return reply({ error: 'Tracking is temporarily unavailable.' }, 503);
   const now = Math.floor(Date.now() / 1000);
   const period = Math.floor(now / 900);
   const bucket = period + ':' + (request.headers.get('CF-Connecting-IP') || 'unknown');
@@ -26,7 +31,6 @@ async function findBooking(request, env, body) {
   const table = await db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'delivery_sessions'").first();
   const candidates = table ? (await db.prepare('SELECT d.token, s.session_id FROM deliveries d JOIN delivery_sessions s ON s.token = d.token WHERE d.reference = ? LIMIT 11')
     .bind(reference).all()).results : [];
-  const noMatch = () => reply({ error: 'We couldn’t match those details. Check your reference and mobile number, or contact dispatch.' }, 404);
   if (!candidates.length || candidates.length > 10) return noMatch();
   const verified = await Promise.all(candidates.map(async ({ token, session_id }) => {
     const res = await fetch('https://api.stripe.com/v1/checkout/sessions/' + encodeURIComponent(session_id), {
