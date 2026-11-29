@@ -10,8 +10,20 @@ export async function onRequestPost({ request, env }) {
   const body = await request.json().catch(() => null);
   try {
     if (body?.action === 'list') {
-      const { results } = await env.TRACKING_DB.prepare('SELECT token, reference, status, updated_at FROM deliveries ORDER BY updated_at DESC LIMIT 100').all();
-      return reply({ deliveries: results });
+      const reference = typeof body.reference === 'string' ? body.reference.trim().toUpperCase().slice(0, 32) : '';
+      const stage = Number.isInteger(body.stage) && statuses[body.stage] ? body.stage : null;
+      const page = Number.isSafeInteger(body.page) && body.page >= 0 && body.page <= 1000000 ? body.page : 0;
+      const size = 25;
+      const where = 'WHERE (? IS NULL OR status = ?) AND instr(reference, ?) > 0';
+      const db = env.TRACKING_DB;
+      const [aggregate, matching, jobs] = await db.batch([
+        db.prepare('SELECT status, COUNT(*) AS count FROM deliveries GROUP BY status'),
+        db.prepare('SELECT COUNT(*) AS count FROM deliveries ' + where).bind(stage, stage, reference),
+        db.prepare('SELECT token, reference, status, updated_at FROM deliveries ' + where +
+          ' ORDER BY updated_at DESC, token DESC LIMIT ? OFFSET ?').bind(stage, stage, reference, size, page * size)
+      ]);
+      const counts = statuses.map((_, index) => aggregate.results.find(row => row.status === index)?.count ?? 0);
+      return reply({ deliveries: jobs.results, counts, matching: matching.results[0].count, page, size });
     }
     if (body?.action === 'details') {
       if (typeof body.token !== 'string' || !/^[0-9a-f-]{36}$/.test(body.token)) return reply({ error: 'Invalid delivery.' }, 400);

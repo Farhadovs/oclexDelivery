@@ -103,6 +103,11 @@
       </div>
     </div>
     <div id="admin-list" class="mt-5 space-y-3"></div>
+    <div id="dispatch-pages" class="hidden mt-5 flex flex-wrap items-center gap-4 text-sm">
+      <button type="button" id="dispatch-prev" class="rounded-lg border bg-white px-3 py-2 disabled:opacity-50">Previous</button>
+      <span id="dispatch-range"></span>
+      <button type="button" id="dispatch-next" class="rounded-lg border bg-white px-3 py-2 disabled:opacity-50">Next</button>
+    </div>
   </section>
 </main>
 <script>
@@ -123,7 +128,13 @@
   const search = document.getElementById('dispatch-search');
   const filter = document.getElementById('dispatch-filter');
   const counts = document.getElementById('dispatch-counts');
+  const pages = document.getElementById('dispatch-pages');
+  const prev = document.getElementById('dispatch-prev');
+  const next = document.getElementById('dispatch-next');
   let deliveries = [];
+  let page = 0;
+  let requestVersion = 0;
+  let searchTimer;
   stages.forEach((stage, index) => filter.add(new Option(stage, index)));
 
   async function showDetails(delivery, container) {
@@ -150,27 +161,38 @@
     }
   }
 
-  function renderDeliveries() {
+  function renderDeliveries(data) {
     list.replaceChildren();
     counts.replaceChildren();
-    const totals = stages.map((_, index) => deliveries.filter(delivery => delivery.status === index).length);
-    stages.forEach((stage, index) => {
+    const total = data.counts.reduce((sum, count) => sum + count, 0);
+    const cards = [
+      { label: 'Total bookings', count: total, stage: '' },
+      { label: 'Total delivered', count: data.counts[4], stage: '4' },
+      ...stages.slice(0, 4).map((label, index) => ({ label, count: data.counts[index], stage: String(index) }))
+    ];
+    for (const item of cards) {
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'rounded-xl border border-zinc-200 bg-white p-3 text-left text-sm font-semibold';
-      card.textContent = stage + ' · ' + totals[index];
-      card.setAttribute('aria-pressed', String(filter.value === String(index)));
+      const selected = filter.value === item.stage;
+      card.className = 'rounded-xl border p-3 text-left text-sm font-semibold ' +
+        (selected ? 'border-blue-600 bg-blue-50' : 'border-zinc-200 bg-white');
+      card.textContent = item.label + ' · ' + item.count;
+      card.setAttribute('aria-pressed', String(selected));
       card.addEventListener('click', () => {
-        filter.value = filter.value === String(index) ? '' : String(index);
-        renderDeliveries();
+        filter.value = item.stage;
+        search.value = '';
+        page = 0;
+        refreshDeliveries();
       });
       counts.append(card);
-    });
-    const term = search.value.trim().toUpperCase();
-    const matches = deliveries.filter(delivery => delivery.reference.includes(term) &&
-      (filter.value === '' || String(delivery.status) === filter.value));
-    message.textContent = matches.length ? '' : deliveries.length ? 'No deliveries match your filters.' : 'No tracked deliveries yet.';
-    for (const delivery of matches) {
+    }
+    pages.classList.toggle('hidden', data.matching === 0);
+    prev.disabled = page === 0;
+    next.disabled = (page + 1) * data.size >= data.matching;
+    document.getElementById('dispatch-range').textContent = data.matching
+      ? (page * data.size + 1) + '–' + (page * data.size + deliveries.length) + ' of ' + data.matching : '';
+    message.textContent = deliveries.length ? '' : total ? 'No deliveries match your filters.' : 'No tracked deliveries yet.';
+    for (const delivery of deliveries) {
       const card = document.createElement('details');
       card.className = 'rounded-xl border border-zinc-200 bg-white p-4';
       const summary = document.createElement('summary');
@@ -227,19 +249,39 @@
   }
 
   async function loadDeliveries() {
-    const { deliveries: latest } = await adminRequest({ action: 'list' });
-    deliveries = latest;
+    const version = ++requestVersion;
+    const reference = search.value;
+    const stage = filter.value === '' ? null : Number(filter.value);
+    const data = await adminRequest({ action: 'list', reference, stage, page });
+    if (version !== requestVersion) return;
+    if (page > 0 && data.deliveries.length === 0) {
+      page = Math.max(0, Math.ceil(data.matching / data.size) - 1);
+      return loadDeliveries();
+    }
+    deliveries = data.deliveries;
     document.getElementById('dispatch-controls').classList.remove('hidden');
-    renderDeliveries();
+    renderDeliveries(data);
   }
-  search.addEventListener('input', renderDeliveries);
-  filter.addEventListener('change', renderDeliveries);
+  async function refreshDeliveries() {
+    try { await loadDeliveries(); }
+    catch (error) { message.textContent = error.message; }
+  }
+  search.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    requestVersion++;
+    page = 0;
+    searchTimer = setTimeout(refreshDeliveries, 250);
+  });
+  filter.addEventListener('change', () => { page = 0; refreshDeliveries(); });
+  prev.addEventListener('click', () => { page--; refreshDeliveries(); });
+  next.addEventListener('click', () => { page++; refreshDeliveries(); });
   adminForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     try { await loadDeliveries(); }
     catch (error) {
       deliveries = [];
       list.replaceChildren();
+      pages.classList.add('hidden');
       document.getElementById('dispatch-controls').classList.add('hidden');
       message.textContent = error.message;
     }
