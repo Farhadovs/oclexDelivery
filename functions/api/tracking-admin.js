@@ -1,12 +1,14 @@
+import { currentSession, sameOrigin } from '../lib/dispatch-auth.js';
 import { reply, statuses } from '../lib/tracking.js';
 
 export async function onRequestPost({ request, env }) {
-  if (!env.TRACKING_DB || !env.TRACKING_ADMIN_KEY) return reply({ error: 'Tracking admin is unavailable.' }, 503);
-  const supplied = request.headers.get('Authorization') || '';
-  const encoder = new TextEncoder();
-  const digest = (value) => crypto.subtle.digest('SHA-256', encoder.encode(value));
-  const [actual, expected] = await Promise.all([digest(supplied), digest('Bearer ' + env.TRACKING_ADMIN_KEY)]);
-  if (!crypto.subtle.timingSafeEqual(actual, expected)) return reply({ error: 'Incorrect admin key.' }, 401);
+  if (!env.TRACKING_DB) return reply({ error: 'Tracking admin is unavailable.' }, 503);
+  if (!sameOrigin(request)) return reply({ error: 'Invalid request origin.' }, 403);
+  try {
+    if (!await currentSession(request, env.TRACKING_DB)) return reply({ error: 'Please sign in.' }, 401);
+  } catch {
+    return reply({ error: 'Dispatch sign-in is unavailable.' }, 503);
+  }
   const body = await request.json().catch(() => null);
   try {
     if (body?.action === 'list') {

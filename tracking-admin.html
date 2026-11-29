@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dispatch Tracking | OCLEX</title>
   <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -84,12 +85,42 @@
   <main class="bg-zinc-50 py-10 sm:py-16">
   <section class="wrap">
     <h1>Dispatch Tracking</h1>
-    <form id="admin-form" class="mt-6 flex flex-wrap items-end gap-3">
-      <label>Dispatch access key
-        <input id="admin-key" type="password" required class="block rounded-lg border border-zinc-300 p-2">
+    <form id="admin-form" class="hidden mt-6 max-w-md space-y-3">
+      <h2 id="auth-title">Sign in</h2>
+      <label id="setup-name" class="hidden block">Display name
+        <input name="name" maxlength="80" class="block w-full rounded-lg border p-2">
       </label>
-      <button class="button">Load deliveries</button>
+      <label class="block">Username
+        <input name="username" required autocomplete="username" maxlength="32" class="block w-full rounded-lg border p-2">
+      </label>
+      <label class="block">Password
+        <input name="password" type="password" required minlength="12" maxlength="128" autocomplete="current-password" class="block w-full rounded-lg border p-2">
+      </label>
+      <label id="setup-key" class="hidden block">Existing dispatch key
+        <input name="key" type="password" autocomplete="off" class="block w-full rounded-lg border p-2">
+      </label>
+      <button id="auth-submit" class="button">Sign in</button>
     </form>
+    <div id="dispatch-session" class="hidden mt-5 gap-3 rounded-xl border bg-white p-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <strong id="dispatch-user"></strong>
+        <div class="flex gap-4">
+          <button type="button" id="refresh-jobs" class="underline">Refresh bookings</button>
+          <button type="button" id="dispatch-logout" class="underline">Sign out</button>
+        </div>
+      </div>
+      <details class="mt-4">
+        <summary class="cursor-pointer font-semibold">Staff activity</summary>
+        <p class="text-sm">Active means the dashboard checked in during the last 3 minutes.</p>
+        <ul id="staff-list" class="mt-3 space-y-2 text-sm"></ul>
+        <form id="staff-create" class="hidden mt-4 flex flex-wrap items-end gap-3">
+          <label>Name<input name="name" required maxlength="80" class="block rounded-lg border p-2"></label>
+          <label>Username<input name="username" required maxlength="32" autocomplete="off" class="block rounded-lg border p-2"></label>
+          <label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" class="block rounded-lg border p-2"></label>
+          <button class="button">Create staff account</button>
+        </form>
+      </details>
+    </div>
     <p id="admin-message" role="status"></p>
     <div id="dispatch-controls" class="hidden mt-6 space-y-4">
       <div id="dispatch-counts" class="grid grid-cols-2 gap-2 sm:grid-cols-5"></div>
@@ -117,11 +148,12 @@
   const stages = ['Booking received', 'Driver assigned', 'Collected', 'Out for delivery', 'Delivered'];
   async function adminRequest(body) {
     const response = await fetch('/api/tracking-admin', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + document.getElementById('admin-key').value },
+      method: 'POST', referrerPolicy: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
     const data = await response.json();
+    if (response.status === 401) showSignIn(false);
     if (!response.ok) throw new Error(data.error);
     return data;
   }
@@ -275,17 +307,126 @@
   filter.addEventListener('change', () => { page = 0; refreshDeliveries(); });
   prev.addEventListener('click', () => { page--; refreshDeliveries(); });
   next.addEventListener('click', () => { page++; refreshDeliveries(); });
+  const sessionPanel = document.getElementById('dispatch-session');
+  const staffForm = document.getElementById('staff-create');
+  const staffList = document.getElementById('staff-list');
+  let setup = false;
+  let currentUser = null;
+  let heartbeat;
+
+  async function authRequest(body) {
+    const response = await fetch('/api/dispatch-auth', {
+      method: 'POST', referrerPolicy: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error);
+    return data;
+  }
+
+  function showSignIn(needsSetup) {
+    setup = needsSetup;
+    currentUser = null;
+    clearInterval(heartbeat);
+    requestVersion++;
+    deliveries = [];
+    list.replaceChildren();
+    staffList.replaceChildren();
+    pages.classList.add('hidden');
+    sessionPanel.classList.add('hidden');
+    document.getElementById('dispatch-controls').classList.add('hidden');
+    document.getElementById('setup-name').classList.toggle('hidden', !setup);
+    document.getElementById('setup-key').classList.toggle('hidden', !setup);
+    document.getElementById('auth-title').textContent = setup ? 'Set up your owner account' : 'Sign in';
+    document.getElementById('auth-submit').textContent = setup ? 'Create owner account' : 'Sign in';
+    adminForm.elements.password.autocomplete = setup ? 'new-password' : 'current-password';
+    adminForm.classList.remove('hidden');
+  }
+
+  function formatActivity(value) {
+    return value ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/London' }).format(value) : '—';
+  }
+
+  async function refreshStaff() {
+    if (!currentUser) return;
+    const { staff } = await authRequest({ action: 'staff' });
+    if (!currentUser) return;
+    staffList.replaceChildren();
+    for (const member of staff) {
+      const row = document.createElement('li');
+      row.className = 'flex flex-wrap justify-between gap-2 rounded-lg bg-zinc-50 p-3';
+      const info = document.createElement('span');
+      info.textContent = member.name + ' (' + member.username + ') · ' + (member.online ? 'Active' : 'Offline') +
+        ' · Last sign-in ' + formatActivity(member.last_login) + ' · Last sign-out ' + formatActivity(member.last_logout);
+      row.append(info);
+      if (currentUser.role === 'owner' && member.role === 'staff') {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'text-red-700 underline';
+        remove.textContent = 'Remove access';
+        remove.addEventListener('click', async () => {
+          if (!confirm('Remove dispatch access for ' + member.name + '?')) return;
+          try { await authRequest({ action: 'remove', username: member.username }); await refreshStaff(); }
+          catch (error) { message.textContent = error.message; }
+        });
+        row.append(remove);
+      }
+      staffList.append(row);
+    }
+  }
+
+  async function showDashboard(user) {
+    currentUser = user;
+    adminForm.reset();
+    adminForm.classList.add('hidden');
+    sessionPanel.classList.remove('hidden');
+    staffForm.classList.toggle('hidden', user.role !== 'owner');
+    document.getElementById('dispatch-user').textContent = 'Signed in as ' + user.name;
+    clearInterval(heartbeat);
+    heartbeat = setInterval(async () => {
+      try {
+        const state = await authRequest({ action: 'state' });
+        if (!state.user) showSignIn(state.setup);
+        else await refreshStaff();
+      } catch { /* Recheck on the next heartbeat. */ }
+    }, 60000);
+    await Promise.all([loadDeliveries(), refreshStaff()]);
+  }
+
   adminForm.addEventListener('submit', async (event) => {
     event.preventDefault();
-    try { await loadDeliveries(); }
-    catch (error) {
-      deliveries = [];
-      list.replaceChildren();
-      pages.classList.add('hidden');
-      document.getElementById('dispatch-controls').classList.add('hidden');
-      message.textContent = error.message;
-    }
+    const button = document.getElementById('auth-submit');
+    button.disabled = true;
+    try {
+      const fields = Object.fromEntries(new FormData(adminForm));
+      const { user } = await authRequest({ action: setup ? 'setup' : 'login', ...fields });
+      await showDashboard(user);
+    } catch (error) { message.textContent = error.message; }
+    finally { button.disabled = false; }
   });
+
+  staffForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+      await authRequest({ action: 'create', ...Object.fromEntries(new FormData(staffForm)) });
+      staffForm.reset();
+      await refreshStaff();
+      message.textContent = 'Staff account created.';
+    } catch (error) { message.textContent = error.message; }
+  });
+
+  document.getElementById('refresh-jobs').addEventListener('click', refreshDeliveries);
+  document.getElementById('dispatch-logout').addEventListener('click', async () => {
+    try {
+      await authRequest({ action: 'logout' });
+      showSignIn(false);
+      message.textContent = 'Signed out.';
+    } catch (error) { message.textContent = error.message; }
+  });
+
+  authRequest({ action: 'state' }).then(({ user, setup }) => {
+    if (user) return showDashboard(user);
+    showSignIn(setup);
+  }).catch(error => { message.textContent = error.message; });
 </script>
   <footer id="contact" class="bg-zinc-950 text-zinc-400 py-10 text-sm">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
