@@ -83,60 +83,113 @@
       </a>
     </div>
   </header>
-  <main class="bg-zinc-50 py-10 sm:py-16">
-  <section class="wrap">
-    <h1>Track a Delivery</h1>
-    <p id="tracking-message" role="status">Open the private tracking link from your booking confirmation to see the latest update.</p>
-    <div id="tracking-result" class="mt-6 hidden rounded-2xl border border-zinc-200 bg-white p-5">
-      <h2 id="tracking-reference"></h2>
-      <p id="tracking-eta" class="font-semibold"></p>
-      <p id="tracking-updated"></p>
-      <ol id="tracking-stages" class="mt-4 space-y-2"></ol>
+  <main class="bg-zinc-50 pb-12">
+    <div class="bg-[#102445] px-5 pb-16 pt-10 text-white sm:pb-20 sm:pt-14">
+      <div class="wrap">
+        <h1 class="!font-extrabold">Track a delivery</h1>
+        <p class="!text-blue-100">Check your parcel’s progress and estimated delivery window.</p>
+      </div>
     </div>
-    <p><a href="/contact">Contact dispatch</a> if you need help with a delivery.</p>
-  </section>
-</main>
-<script>
-  const stages = ['Booking received', 'Driver assigned', 'Collected', 'Out for delivery', 'Delivered'];
-  const token = new URLSearchParams(location.hash.slice(1)).get('id');
-  async function loadTracking() {
-    if (!token) return;
+    <section class="wrap relative -mt-8">
+      <form id="tracking-form" class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-7">
+        <div class="grid gap-4 sm:grid-cols-2">
+          <label class="text-sm font-semibold">Booking reference
+            <input name="reference" required maxlength="8" placeholder="OCX-1234" autocapitalize="characters" spellcheck="false"
+              class="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-3 text-base">
+          </label>
+          <label class="text-sm font-semibold">Mobile number on the booking
+            <input name="phone" required type="tel" autocomplete="tel" maxlength="40" placeholder="07…"
+              class="mt-1 block w-full rounded-lg border border-zinc-300 px-3 py-3 text-base">
+          </label>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button class="button" id="tracking-submit" type="submit">Track delivery</button>
+          <span class="text-sm text-zinc-600">Use the collection or delivery mobile number.</span>
+        </div>
+      </form>
+      <p id="tracking-message" role="status" aria-live="polite"></p>
+      <section id="tracking-result" class="mt-6 hidden rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="tracking-reference">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span id="tracking-booking" class="text-sm font-semibold text-zinc-600"></span>
+            <h2 id="tracking-reference" class="!text-2xl !font-bold"></h2>
+          </div>
+          <button id="tracking-refresh" type="button" class="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-semibold">Refresh status</button>
+        </div>
+        <div id="tracking-eta-card" class="mt-4 rounded-xl bg-blue-50 px-4 py-3">
+          <p id="tracking-eta" class="!mt-0 font-semibold !text-blue-900"></p>
+          <p id="tracking-eta-updated" class="!mt-1 text-xs"></p>
+        </div>
+        <ol id="tracking-stages" class="mt-5 space-y-2"></ol>
+        <p id="tracking-updated" class="text-xs"></p>
+      </section>
+      <p class="text-sm">Need help finding your booking? <a href="/contact">Contact dispatch</a>.</p>
+    </section>
+  </main>
+  <script>
+    const stages = ['Booking received', 'Driver assigned', 'Collected', 'Out for delivery', 'Delivered'];
+    const token = new URLSearchParams(location.hash.slice(1)).get('id');
+    const form = document.getElementById('tracking-form');
+    const result = document.getElementById('tracking-result');
     const message = document.getElementById('tracking-message');
-    message.textContent = 'Checking delivery status…';
-    try {
-      const response = await fetch('/api/tracking', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token })
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      document.getElementById('tracking-reference').textContent = data.reference + ' · ' + data.status;
-      document.getElementById('tracking-updated').textContent = 'Last updated ' + new Intl.DateTimeFormat('en-GB', {
-        dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London'
-      }).format(new Date(data.updatedAt));
-      const eta = document.getElementById('tracking-eta');
-      if (data.eta) {
-        const clock = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
-        const updated = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' });
-        eta.textContent = 'Estimated delivery: ' + clock.formatRange(new Date(data.eta.starts + 'Z'), new Date(data.eta.ends + 'Z')) +
-          ' UK time · Updated ' + updated.format(new Date(data.eta.updated_at));
-      } else if (data.stage !== 4) {
-        eta.textContent = 'ETA pending';
+    const submit = document.getElementById('tracking-submit');
+    const refresh = document.getElementById('tracking-refresh');
+    const ukClock = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' });
+    const etaClock = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+    let lastLookup;
+
+    async function loadTracking(payload) {
+      submit.disabled = refresh.disabled = true;
+      result.classList.add('hidden');
+      message.textContent = 'Checking delivery status…';
+      try {
+        const response = await fetch('/api/tracking', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Delivery status is unavailable.');
+        lastLookup = payload;
+        document.getElementById('tracking-booking').textContent = data.reference;
+        document.getElementById('tracking-reference').textContent = data.status;
+        document.getElementById('tracking-updated').textContent = 'Status updated ' + ukClock.format(new Date(data.updatedAt));
+        document.getElementById('tracking-eta-card').classList.toggle('hidden', data.stage === 4);
+        document.getElementById('tracking-eta').textContent = data.eta
+          ? 'Estimated delivery: ' + etaClock.formatRange(new Date(data.eta.starts + 'Z'), new Date(data.eta.ends + 'Z')) + ' UK time'
+          : 'ETA pending';
+        document.getElementById('tracking-eta-updated').textContent = data.eta
+          ? 'Estimate updated ' + ukClock.format(new Date(data.eta.updated_at)) : '';
+        const steps = document.getElementById('tracking-stages');
+        steps.replaceChildren();
+        stages.forEach((stage, index) => {
+          const item = document.createElement('li');
+          item.className = 'flex items-center gap-3 rounded-lg px-3 py-2 ' +
+            (index === data.stage ? 'bg-blue-50 font-bold text-blue-900' : 'text-zinc-600');
+          const marker = document.createElement('span');
+          marker.className = 'grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-bold ' +
+            (index <= data.stage ? 'bg-blue-700 text-white' : 'bg-zinc-100 text-zinc-600');
+          marker.textContent = index < data.stage ? '✓' : String(index + 1);
+          marker.setAttribute('aria-hidden', 'true');
+          if (index === data.stage) item.setAttribute('aria-current', 'step');
+          item.append(marker, document.createTextNode(stage));
+          steps.append(item);
+        });
+        result.classList.remove('hidden');
+        message.textContent = '';
+      } catch (error) {
+        message.textContent = error instanceof SyntaxError || error instanceof TypeError
+          ? 'Delivery status is unavailable. Try again or contact dispatch.' : error.message;
+      } finally {
+        submit.disabled = refresh.disabled = false;
       }
-      stages.forEach((stage, index) => {
-        const item = document.createElement('li');
-        item.textContent = stage;
-        item.className = 'rounded-lg px-3 py-2 ' + (index === data.stage ? 'bg-blue-50 font-bold text-blue-800' : 'bg-zinc-50 text-zinc-700');
-        if (index === data.stage) item.setAttribute('aria-current', 'step');
-        document.getElementById('tracking-stages').append(item);
-      });
-      document.getElementById('tracking-result').classList.remove('hidden');
-      message.textContent = '';
-    } catch {
-      message.textContent = 'Delivery status is unavailable. Check your private link or contact dispatch.';
     }
-  }
-  loadTracking();
-</script>
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const fields = new FormData(form);
+      loadTracking({ action: 'lookup', reference: fields.get('reference'), phone: fields.get('phone') });
+    });
+    refresh.addEventListener('click', () => { if (lastLookup) loadTracking(lastLookup); });
+    if (token) loadTracking({ token });
+  </script>
   <footer id="contact" class="bg-zinc-950 text-zinc-400 py-10 text-sm">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
       <div>
