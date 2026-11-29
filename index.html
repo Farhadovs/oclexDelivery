@@ -898,6 +898,8 @@
       window.location.href = "/";
     });
 
+    if (new URLSearchParams(window.location.search).get("terms") === "1") openTermsModal();
+
     // Boot
     restoreDraft();
     updateCollection();

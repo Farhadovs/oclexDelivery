@@ -12,7 +12,7 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; color: #15171c; background: #fff; font: 1rem/1.65 'Inter', system-ui, sans-serif; }
-    main a, footer a { color: #0b4fbe; text-decoration: underline; text-underline-offset: .2em; }
+    main a { color: #0b4fbe; text-decoration: underline; text-underline-offset: .2em; }
     a:focus-visible { outline: 3px solid #0b4fbe; outline-offset: 4px; }
     .wrap { width: min(calc(100% - 2.5rem), 65rem); margin: auto; }
     main .button { display: inline-block; background: #0b4fbe; border-radius: .55rem; color: #fff; padding: .65rem 1.05rem; font-weight: 700; text-decoration: none; }
@@ -23,8 +23,6 @@
     h1 { font-size: clamp(2.35rem, 6vw, 4.25rem); line-height: 1.08; letter-spacing: -.045em; max-width: 16ch; }
     h2 { font-size: 1.45rem; line-height: 1.25; }
     p { margin-top: .8rem; color: #454b56; max-width: 62ch; }
-    footer { padding-block: 1.3rem; border-top: 1px solid #e1e5ec; }
-    footer p { margin: 0; font-size: .9rem; }
   </style>
 </head>
 <body>
@@ -130,7 +128,28 @@
       </form>
     </div>
   </main>
-  <footer><div class="wrap"><p>OCLEX Ltd · Manchester, UK</p></div></footer>
+  <!-- FOOTER -->
+  <footer id="contact" class="bg-zinc-950 text-zinc-400 py-10 text-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+      <div>
+        <span class="text-white font-bold text-lg tracking-wide">OCLEX</span>
+        <p class="mt-1">Same-Day Courier &amp; Express Logistics UK • courier@oclex.co.uk • 0161 545 45 40</p>
+        <p class="text-xs text-zinc-500 mt-1">© 2026 Oclex Ltd. All rights reserved.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-6">
+        <span class="px-3 py-1 bg-zinc-900 border border-zinc-800 rounded text-xs font-semibold text-zinc-300">
+          ✓ CX Approved Carrier
+        </span>
+        <a href="/?terms=1" class="text-xs text-zinc-400 hover:text-white underline">
+          Terms &amp; Conditions
+        </a>
+        <a href="/installation" class="text-xs text-zinc-500 hover:text-zinc-300 underline">
+          CCTV Installation
+        </a>
+      </div>
+    </div>
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 mt-4"><a href="/about.html" class="underline text-white">About OCLEX</a> <a href="/contact" class="ml-4 underline text-white">Contact</a></div>
+  </footer>
   <script>
     const form = document.getElementById("contact-form");
     form.addEventListener("submit", (event) => {
