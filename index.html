@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OCLEX | Same-Day Courier & Express Delivery UK</title>
-  <meta name="description" content="Direct, dedicated UK same-day and next-day courier delivery. No hubs, no co-loading, instant fixed quotes." />
+  <meta name="description" content="Direct, dedicated UK same-day courier delivery. No hubs, no co-loading, instant fixed quotes." />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -75,13 +75,13 @@
     <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
       <div class="max-w-2xl space-y-3">
         <span class="inline-block bg-blue-50 text-[#0B4FBE] text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full">
-          UK-Wide Same-Day &amp; Next-Day Delivery
+          UK-Wide Same-Day Delivery
         </span>
         <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-zinc-950 leading-[1.12]">
           Dedicated Same-Day Courier Across the UK.
         </h1>
         <p class="text-base sm:text-lg text-zinc-600">
-          Direct, dedicated vehicles—no hubs, <strong class="font-extrabold text-zinc-950">no co-loading</strong>, and zero delays.
+          Direct, dedicated vehicles—no hubs, <strong class="font-extrabold text-zinc-950">no co-loading</strong>.
         </p>
       </div>
       <div class="flex flex-wrap gap-3">
@@ -109,26 +109,18 @@
       <button type="button" onclick="document.getElementById('cancelledBanner').classList.add('hidden')" class="text-xs font-bold text-amber-900 hover:underline">Dismiss</button>
     </div>
 
-    <!-- 1. VEHICLE SELECTOR (WITH PHOTO FRAMES) -->
-    <div id="vehicles" class="mb-5">
-      <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">1. Choose Your Vehicle</h2>
-      <p class="text-xs sm:text-sm text-zinc-500 mt-1">Tap a vehicle to select it and calculate your instant fixed price.</p>
-    </div>
-
-    <div id="vehicleGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-8"></div>
-
     <!-- 2. BOOKING FORM VIEW -->
     <div id="bookingFormView" class="grid lg:grid-cols-12 gap-6 sm:gap-8 items-start bg-zinc-50 p-4 sm:p-8 rounded-2xl border border-zinc-200">
       <div class="lg:col-span-7 space-y-5">
-        <h3 class="text-xl font-bold">2. Collection, Delivery &amp; Details</h3>
+        <h3 class="text-xl font-bold">1. Your Route &amp; Collection</h3>
 
         <!-- Collection & Delivery with Swap Button -->
         <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 space-y-3">
           <div class="relative">
             <label for="pickup" class="block text-xs font-extrabold uppercase tracking-wider text-[#0B4FBE] mb-1">
-              Pickup / Collection Postcode <span class="text-red-500">*</span>
+              Collection Address or Postcode <span class="text-red-500">*</span>
             </label>
-            <input type="text" id="pickup" autocomplete="off" placeholder="Postcode or area"
+            <input type="text" id="pickup" autocomplete="off" placeholder="Start typing an address or postcode"
                    class="w-full px-4 py-3 text-base rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
             <div id="pickupSuggestions"
                  class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-zinc-200 rounded-xl shadow-lg max-h-56 overflow-y-auto divide-y divide-zinc-100"></div>
@@ -147,26 +139,46 @@
 
           <div class="relative">
             <label for="dropoff" class="block text-xs font-extrabold uppercase tracking-wider text-zinc-900 mb-1">
-              Drop-off / Delivery Postcode <span class="text-red-500">*</span>
+              Delivery Address or Postcode <span class="text-red-500">*</span>
             </label>
-            <input type="text" id="dropoff" autocomplete="off" placeholder="Postcode or area"
+            <input type="text" id="dropoff" autocomplete="off" placeholder="Start typing an address or postcode"
                    class="w-full px-4 py-3 text-base rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
             <div id="dropoffSuggestions"
                  class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-zinc-200 rounded-xl shadow-lg max-h-56 overflow-y-auto divide-y divide-zinc-100"></div>
           </div>
         </div>
 
+        <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="font-bold text-sm">Collection date &amp; time</h3>
+            <button type="button" id="collectNowBtn" class="text-sm font-bold text-[#0B4FBE] underline">Today · Now</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label for="collectionDate" class="block text-xs font-semibold mb-1">Collection date</label>
+              <input id="collectionDate" type="date" class="w-full min-w-0 border border-zinc-300 rounded-lg px-2 py-3 bg-zinc-50" /></div>
+            <div><label for="collectionTime" class="block text-xs font-semibold mb-1">Ready from</label>
+              <input id="collectionTime" type="time" class="w-full min-w-0 border border-zinc-300 rounded-lg px-2 py-3 bg-zinc-50" /></div>
+          </div>
+          <p id="collectionHint" class="text-xs text-zinc-500" aria-live="polite">Today · Now — collection as soon as a driver is available. UK time.</p>
+        </div>
+    <!-- 1. VEHICLE SELECTOR (WITH PHOTO FRAMES) -->
+    <div id="vehicles" class="mb-5">
+      <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">2. Choose Your Vehicle</h2>
+      <p class="text-xs sm:text-sm text-zinc-500 mt-1">Tap a vehicle to select it and calculate your instant fixed price.</p>
+    </div>
+
+    <div id="vehicleGrid" class="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mb-2"></div>
+
         <!-- Timing + Parcel Description/Weight + Optional Notes -->
         <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 space-y-4">
           <div>
-            <label for="urgency" class="block text-xs font-semibold text-zinc-700 mb-1">When do you need it?</label>
+            <label for="urgency" class="block text-xs font-semibold text-zinc-700 mb-1">Delivery speed</label>
             <select id="urgency" class="w-full px-4 py-2.5 text-sm font-medium rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE]">
-              <option value="asap">ASAP — Urgent Dispatch</option>
-              <option value="same_day" selected>Same Day</option>
-              <option value="next_day">Next Day</option>
+              <option value="asap" selected>ASAP — Direct delivery after collection</option>
+              <option value="same_day">Same Day — On your collection date</option>
             </select>
             <p id="urgencyHint" class="text-xs text-zinc-500 mt-1.5">
-              Collected and delivered today. Best booked before 15:00 for long-distance UK routes; subject to driver availability.
+              Direct delivery after collection, subject to driver availability and road conditions.
             </p>
           </div>
 
@@ -198,39 +210,20 @@
           </div>
           <div>
             <label for="contactInfo" class="block text-xs font-semibold text-zinc-700 mb-1">
-              Mobile Number or Email <span class="text-red-500">*</span>
+              Collection Mobile Number <span class="text-red-500">*</span>
             </label>
-            <input type="text" id="contactInfo" autocomplete="tel email" placeholder="07... or email address"
+            <input type="tel" id="contactInfo" inputmode="tel" autocomplete="tel" placeholder="Your mobile number"
                    class="w-full px-4 py-2.5 text-sm rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
           </div>
         </div>
 
-        <!-- Required Terms & Conditions Checkbox + Summary -->
-        <div class="bg-white p-4 rounded-xl border border-zinc-200">
-          <label class="flex items-start gap-2.5 cursor-pointer select-none">
-            <input type="checkbox" id="termsCheckbox" class="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#0B4FBE] focus:ring-[#0B4FBE] cursor-pointer" />
-            <span class="text-xs text-zinc-700 leading-relaxed">
-              I agree to the
-              <button type="button" id="openTermsBtn" class="font-bold text-[#0B4FBE] underline hover:text-blue-800">Terms &amp; Conditions</button>.
-              <span class="text-zinc-500 block mt-0.5">
-                Bookings are subject to vehicle availability (full refund if unfulfilled), 15 mins free waiting time, accurate weight/size declaration, weather/traffic conditions, and legal goods only.
-              </span>
-            </span>
-          </label>
+        <div class="bg-white p-4 rounded-xl border border-zinc-200 space-y-3">
+          <label class="flex items-center gap-2 text-sm"><input id="sameDeliveryPhone" type="checkbox" checked class="h-4 w-4" />Delivery phone is the same as collection</label>
+          <div id="deliveryPhoneWrap" class="hidden">
+            <label for="deliveryPhone" class="block text-xs font-semibold mb-1">Delivery phone number *</label>
+            <input id="deliveryPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="Recipient’s phone number" class="w-full px-4 py-3 rounded-lg border border-zinc-300 placeholder:text-zinc-300" />
+          </div>
         </div>
-
-        <!-- Independent Book & WhatsApp Actions -->
-        <div class="flex flex-col sm:flex-row gap-3 pt-1">
-          <button type="button" id="bookBtn"
-                  class="flex-1 bg-[#0B4FBE] hover:bg-blue-800 text-white font-bold py-3.5 px-6 rounded-xl transition shadow-sm text-center disabled:opacity-60">
-            Book Delivery
-          </button>
-          <button type="button" id="whatsappBtn"
-                  class="sm:w-auto bg-[#25D366] hover:bg-[#1ebe5d] text-zinc-950 font-bold py-3.5 px-6 rounded-xl transition shadow-sm text-center">
-            WhatsApp Instead
-          </button>
-        </div>
-        <p id="statusMsg" class="text-sm text-red-600 font-medium min-h-[1.25rem]"></p>
       </div>
 
       <!-- RIGHT COLUMN: LIVE TOTAL PRICE CARD (NON-VAT) -->
@@ -257,12 +250,38 @@
 
         <div class="border-t border-zinc-200 pt-4 flex items-baseline justify-between">
           <span class="font-bold text-zinc-950">Total price</span>
-          <span id="totalPriceOut" class="text-3xl font-extrabold text-[#0B4FBE]">£0.00</span>
+          <span id="totalPriceOut" class="text-3xl font-extrabold text-[#0B4FBE]">—</span>
         </div>
 
         <p class="text-[11px] text-zinc-400 leading-relaxed">
           Fixed guide price based on UK postcode distance × 1.25 road factor. Secure card checkout via Stripe with instant booking reference.
         </p>
+        <!-- Required Terms & Conditions Checkbox + Summary -->
+        <div class="bg-white p-4 rounded-xl border border-zinc-200">
+          <label class="flex items-start gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="termsCheckbox" class="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#0B4FBE] focus:ring-[#0B4FBE] cursor-pointer" />
+            <span class="text-xs text-zinc-700 leading-relaxed">
+              I agree to the
+              <button type="button" id="openTermsBtn" class="font-bold text-[#0B4FBE] underline hover:text-blue-800">Terms &amp; Conditions</button>.
+              <span class="text-zinc-500 block mt-0.5">
+                Bookings are subject to vehicle availability (full refund if unfulfilled), 15 mins free waiting time, accurate weight/size declaration, weather/traffic conditions, and legal goods only.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <!-- Independent Book & WhatsApp Actions -->
+        <div class="flex flex-col gap-3 pt-1">
+          <button type="button" id="bookBtn"
+                  class="flex-1 bg-[#0B4FBE] hover:bg-blue-800 text-white font-bold py-3.5 px-6 rounded-xl transition shadow-sm text-center disabled:opacity-60">
+            Book &amp; Pay
+          </button>
+          <button type="button" id="whatsappBtn"
+                  class="sm:w-auto bg-[#25D366] hover:bg-[#1ebe5d] text-zinc-950 font-bold py-3.5 px-6 rounded-xl transition shadow-sm text-center">
+            WhatsApp Instead
+          </button>
+        </div>
+        <p id="statusMsg" class="text-sm text-red-600 font-medium min-h-[1.25rem]"></p>
       </div>
     </div>
 
@@ -375,20 +394,64 @@
     ];
 
     const URGENCY_LABELS = {
-      asap: "ASAP — Urgent Dispatch",
-      same_day: "Same Day",
-      next_day: "Next Day"
+      asap: "ASAP — Direct delivery",
+      same_day: "Same Day"
     };
 
     const URGENCY_HINTS = {
-      asap: "Immediate dispatch as soon as the nearest driver is assigned (typically 30–90 mins collection in major UK cities, subject to availability).",
-      same_day: "Collected and delivered today. Best booked before 15:00 for long-distance UK routes; subject to driver availability.",
-      next_day: "Dedicated next-working-day collection and direct delivery at your preferred morning or afternoon slot."
+      asap: "Direct delivery after collection, subject to driver availability and road conditions.",
+      same_day: "Delivery on your chosen collection date, subject to collection time, journey length and driver availability."
     };
 
     let selectedVehicle = VEHICLES[1];
     let lastQuote = null;
     const coordsCache = { pickup: null, dropoff: null };
+
+    let collectionNow = true;
+    function ukNow() {
+      const parts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      }).formatToParts(new Date()).map(p => [p.type, p.value]));
+      return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+    }
+    function updateCollection() {
+      const now = ukNow();
+      document.getElementById("collectionDate").min = now.date;
+      if (collectionNow) {
+        document.getElementById("collectionDate").value = now.date;
+        document.getElementById("collectionTime").value = now.time;
+      }
+      document.getElementById("collectionHint").textContent = collectionNow
+        ? "Today · Now — collection as soon as a driver is available. UK time."
+        : "Parcel ready from this time. Collection subject to driver availability. UK time.";
+    }
+    function collectionDetails() {
+      updateCollection();
+      const date = document.getElementById("collectionDate").value;
+      const time = document.getElementById("collectionTime").value;
+      const now = ukNow();
+      if (!date || !time || (!collectionNow && `${date}T${time}` < `${now.date}T${now.time}`)) {
+        throw new Error("Please choose a collection date and time that is not in the past, or select Today · Now.");
+      }
+      return { collectionDate: date, collectionTime: time, collectionNow,
+        collectionLabel: collectionNow ? `Today · Now (${date}, ${time} UK time)` : `${date} at ${time} UK time` };
+    }
+    function updateDeliveryPhone() {
+      const same = document.getElementById("sameDeliveryPhone").checked;
+      document.getElementById("deliveryPhoneWrap").classList.toggle("hidden", same);
+      document.getElementById("deliveryPhone").required = !same;
+    }
+    function validPhone(value) { return /^\+?[0-9]{7,15}$/.test(value.replace(/[\s()-]/g, "")); }
+    document.getElementById("collectNowBtn").addEventListener("click", () => {
+      collectionNow = true; updateCollection(); saveDraft();
+    });
+    ["collectionDate", "collectionTime"].forEach(id => document.getElementById(id).addEventListener("change", () => {
+      collectionNow = false; updateCollection(); saveDraft();
+    }));
+    document.getElementById("sameDeliveryPhone").addEventListener("change", () => { updateDeliveryPhone(); saveDraft(); });
+    document.getElementById("deliveryPhone").addEventListener("input", saveDraft);
+    setInterval(() => { if (collectionNow) updateCollection(); }, 30000);
 
     const grid = document.getElementById("vehicleGrid");
     function renderVehicles() {
@@ -402,13 +465,13 @@
         }`;
         card.innerHTML = `
           <div>
-            <div class="aspect-[16/10] w-full rounded-lg bg-[#F4F4F5] overflow-hidden mb-2.5 flex items-center justify-center text-xs text-zinc-400">
+            <div class="aspect-[16/9] w-full rounded-lg bg-[#F4F4F5] overflow-hidden mb-2.5 flex items-center justify-center text-xs text-zinc-400">
               <img src="${v.image}" alt="${v.name}" class="w-full h-full object-contain p-1.5"
                    onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
               <span style="display:none;" class="px-2 text-center">${v.name} photo<br>(${v.image})</span>
             </div>
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-bold text-base text-zinc-950">${v.name}</span>
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <span class="font-bold text-sm text-zinc-950">${v.name}</span>
               <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
                 active ? "bg-[#0B4FBE] text-white" : "bg-zinc-100 text-zinc-600"
               }">${active ? "Selected" : "Select"}</span>
@@ -602,7 +665,10 @@
         document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[urgency] || "Same Day";
         document.getElementById("totalPriceOut").textContent = fmtGBP(totalPrice);
 
+        const collection = collectionDetails();
         lastQuote = {
+          ...collection,
+          deliveryPhone: document.getElementById("sameDeliveryPhone").checked ? document.getElementById("contactInfo").value.trim() : document.getElementById("deliveryPhone").value.trim(),
           pickup,
           pickupPostcode: p1.postcode || pickup.split(" ")[0],
           dropoff,
@@ -670,6 +736,11 @@
     // Draft Persistence (survives Stripe back/cancel)
     function saveDraft() {
       const draft = {
+        collectionNow,
+        collectionDate: document.getElementById("collectionDate").value,
+        collectionTime: document.getElementById("collectionTime").value,
+        sameDeliveryPhone: document.getElementById("sameDeliveryPhone").checked,
+        deliveryPhone: document.getElementById("deliveryPhone").value,
         vehicleId: selectedVehicle.id,
         pickup: document.getElementById("pickup").value,
         dropoff: document.getElementById("dropoff").value,
@@ -687,6 +758,14 @@
       try {
         const d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
         if (!d) return;
+        if (d.collectionNow === false && d.collectionDate && d.collectionTime) {
+          collectionNow = false;
+          document.getElementById("collectionDate").value = d.collectionDate;
+          document.getElementById("collectionTime").value = d.collectionTime;
+        }
+        document.getElementById("sameDeliveryPhone").checked = d.sameDeliveryPhone !== false;
+        document.getElementById("deliveryPhone").value = d.deliveryPhone || "";
+        if (!["asap", "same_day"].includes(d.urgency)) d.urgency = "asap";
         const found = VEHICLES.find(v => v.id === d.vehicleId);
         if (found) {
           selectedVehicle = found;
@@ -717,7 +796,7 @@
     // Confirmation View
     function showConfirmation(q, refCode) {
       document.getElementById("refCodeOut").textContent = refCode;
-      document.getElementById("confPickup").textContent = q.pickup;
+      document.getElementById("confPickup").textContent = q.pickup + (q.collectionLabel ? ` · ${q.collectionLabel}` : "");
       document.getElementById("confDropoff").textContent = q.dropoff;
       document.getElementById("confCustomer").textContent = `${q.customerName} (${q.customerContact})`;
       document.getElementById("confVehicle").textContent = `${q.vehicleName} (~${q.miles} mi) · ${q.urgencyLabel}`;
@@ -753,8 +832,12 @@
         statusEl.textContent = "Please enter your full name.";
         return;
       }
-      if (!q.customerContact || q.customerContact.length < 5) {
-        statusEl.textContent = "Please enter a valid mobile number or email address.";
+      if (!validPhone(q.customerContact)) {
+        statusEl.textContent = "Please enter your collection mobile number.";
+        return;
+      }
+      if (!validPhone(q.deliveryPhone)) {
+        statusEl.textContent = "Please enter a valid delivery phone number, or choose same as collection.";
         return;
       }
       if (!document.getElementById("termsCheckbox").checked) {
@@ -763,7 +846,8 @@
       }
 
       const refCode = "OCX-" + Math.floor(1000 + Math.random() * 9000);
-      const payload = { ref: refCode, ...q };
+      const dispatchNotes = `Collection: ${q.collectionLabel}; Delivery phone: ${q.deliveryPhone}. ${q.bookingNotes}`;
+      const payload = { ref: refCode, ...q, bookingNotes: dispatchNotes };
       localStorage.setItem(`oclex_booking_${refCode}`, JSON.stringify(payload));
       saveDraft();
 
@@ -794,6 +878,8 @@
         `Hi OCLEX, I'd like to arrange a delivery:`,
         `• Vehicle: ${q.vehicleName}`,
         `• Timing: ${q.urgencyLabel}`,
+        `• Collection ready: ${q.collectionLabel}`,
+        `• Delivery phone: ${q.deliveryPhone || "Not supplied"}`,
         `• Pickup: ${q.pickup}`,
         `• Drop-off: ${q.dropoff}`,
         q.parcelDetails ? `• Parcel: ${q.parcelDetails}` : null,
@@ -801,8 +887,8 @@
         `• Est. Distance & Price: ~${q.miles} mi | ${fmtGBP(q.totalPrice)} Total price`,
         q.customerName ? `• Name: ${q.customerName}` : null,
         q.customerContact ? `• Contact: ${q.customerContact}` : null
-      ].filter(Boolean).join("%0A");
-      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${lines}`, "_blank");
+      ].filter(Boolean).join("\n");
+      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines)}`, "_blank");
     });
 
     document.getElementById("newBookingBtn").addEventListener("click", () => {
@@ -812,6 +898,10 @@
 
     // Boot
     restoreDraft();
+    updateCollection();
+    updateDeliveryPhone();
+    document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[document.getElementById("urgency").value];
+    document.getElementById("urgencyHint").textContent = URGENCY_HINTS[document.getElementById("urgency").value];
     renderVehicles();
     setupAddressAutocomplete("pickup", "pickupSuggestions", "pickup");
     setupAddressAutocomplete("dropoff", "dropoffSuggestions", "dropoff");
