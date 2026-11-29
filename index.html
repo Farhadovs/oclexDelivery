@@ -250,12 +250,12 @@
         </div>
 
         <div class="border-t border-zinc-200 pt-4 flex items-baseline justify-between">
-          <span class="font-bold text-zinc-950">Total price</span>
+          <span class="font-bold text-zinc-950">Total price <span class="block text-xs font-normal text-zinc-600">No VAT charged</span></span>
           <span id="totalPriceOut" class="text-3xl font-extrabold text-[#0B4FBE]">—</span>
         </div>
 
         <p class="text-[11px] text-zinc-400 leading-relaxed">
-          Fixed guide price based on UK postcode distance × 1.25 road factor. Secure card checkout via Stripe with instant booking reference.
+          The starting charge includes the first 10 estimated miles. Extra miles are charged at the selected vehicle’s rate. Secure card checkout via Stripe with instant booking reference.
         </p>
         <!-- Required Terms & Conditions Checkbox + Summary -->
         <div class="bg-white p-4 rounded-xl border border-zinc-200">
@@ -381,15 +381,16 @@
 
   <script>
     const ROAD_FACTOR = 1.25;
+    const INCLUDED_MILES = 10;
     const WHATSAPP_NUMBER = "447940000420";
     const DRAFT_KEY = "oclex_draft_v3";
 
     const VEHICLES = [
-      { id: "car", name: "Car", subtitle: "Small parcels & docs", specs: "Up to 150kg • Boot/seats", image: "assets/car.png", minFare: 25, perMile: 1.10 },
-      { id: "small_van", name: "Small Van", subtitle: "Caddy / Berlingo", specs: "Up to 600kg • 1 Euro pallet", image: "assets/small-van.png", minFare: 35, perMile: 1.35 },
-      { id: "swb", name: "SWB Van", subtitle: "Short Wheelbase Transit", specs: "Up to 900kg • 2 Euro pallets", image: "assets/swb-van.png", minFare: 45, perMile: 1.60 },
-      { id: "lwb", name: "LWB Van", subtitle: "Long Wheelbase Sprinter", specs: "Up to 1,200kg • 3–4 pallets", image: "assets/lwb-van.png", minFare: 60, perMile: 1.95 },
-      { id: "luton", name: "Luton Van", subtitle: "Box body (tail lift)", specs: "Up to 1,000kg • Bulky/pallets", image: "assets/luton-van.png", minFare: 80, perMile: 2.35 }
+      { id: "car", name: "Car", subtitle: "Small parcels & docs", specs: "Up to 150kg • Boot/seats", image: "assets/car.png", minFare: 35, perMile: 1.64 },
+      { id: "small_van", name: "Small Van", subtitle: "Caddy / Berlingo", specs: "Up to 600kg • 1 Euro pallet", image: "assets/small-van.png", minFare: 45, perMile: 1.64 },
+      { id: "swb", name: "SWB Van", subtitle: "Short Wheelbase Transit", specs: "Up to 900kg • 2 Euro pallets", image: "assets/swb-van.png", minFare: 55, perMile: 1.80 },
+      { id: "lwb", name: "LWB Van", subtitle: "Long Wheelbase Sprinter", specs: "Up to 1,200kg • 3–4 pallets", image: "assets/lwb-van.png", minFare: 70, perMile: 2.00 },
+      { id: "luton", name: "Luton Van", subtitle: "Box body (tail lift)", specs: "Up to 1,000kg • Bulky/pallets", image: "assets/luton-van.png", minFare: 95, perMile: 2.30 }
     ];
 
     const URGENCY_LABELS = {
@@ -658,7 +659,8 @@
       try {
         const [p1, p2] = await Promise.all([resolveCoords(pickup, "pickup"), resolveCoords(dropoff, "dropoff")]);
         const estMiles = Math.max(1, Math.round(distanceMiles(p1, p2) * ROAD_FACTOR));
-        const totalPrice = Math.round(Math.max(selectedVehicle.minFare, estMiles * selectedVehicle.perMile));
+        const extraMiles = Math.max(0, estMiles - INCLUDED_MILES);
+        const totalPrice = (selectedVehicle.minFare * 100 + extraMiles * Math.round(selectedVehicle.perMile * 100)) / 100;
 
         document.getElementById("milesOut").textContent = `~${estMiles} miles`;
         document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[urgency] || "Same Day";
