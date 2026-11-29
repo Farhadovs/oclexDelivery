@@ -255,6 +255,14 @@
           </div>
         </div>
 
+        <details id="routePreview" class="hidden rounded-lg border border-zinc-200">
+          <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-[#0B4FBE]">Preview driving route</summary>
+          <iframe id="routeMap" class="block h-[220px] w-full border-0" title="Driving route from collection to delivery"
+                  referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>
+          <a id="routeDirections" class="block px-3 py-2 text-xs text-[#0B4FBE] underline"
+             target="_blank" rel="noopener">Open in Google Maps</a>
+        </details>
+
         <div class="border-t border-zinc-200 pt-4 flex items-start justify-between">
           <span class="font-bold text-zinc-950">Quoted price</span>
           <span class="text-right"><span id="totalPriceOut" class="text-3xl font-extrabold text-[#0B4FBE]">—</span> <span class="block text-xs font-medium text-zinc-600">Total payable</span></span>
@@ -576,6 +584,7 @@
 
       input.addEventListener("input", () => {
         coordsCache[cacheKey] = null;
+        clearRoutePreview();
         saveDraft();
         clearTimeout(timer);
         const q = input.value.trim();
@@ -646,6 +655,33 @@
  
     const fmtGBP = (n) => `£${n.toFixed(2)}`;
 
+    const routePreview = document.getElementById("routePreview");
+    const routeMap = document.getElementById("routeMap");
+    let routeEmbedUrl = "";
+
+    function clearRoutePreview() {
+      routePreview.open = false;
+      routePreview.classList.add("hidden");
+      routeMap.removeAttribute("src");
+      routeEmbedUrl = "";
+    }
+
+    routePreview.addEventListener("toggle", () => {
+      if (routePreview.open && routeEmbedUrl && routeMap.src !== routeEmbedUrl) routeMap.src = routeEmbedUrl;
+    });
+
+    function updateRoutePreview(collection, delivery) {
+      const origin = `${collection.lat},${collection.lon}`;
+      const destination = `${delivery.lat},${delivery.lon}`;
+      const key = "AIzaSyC9B026fxSUX7f7q15SfRVUTh4gWTzxZys";
+      const params = new URLSearchParams({ key, origin, destination, mode: "driving" });
+      routeEmbedUrl = "https://www.google.com/maps/embed/v1/directions?" + params.toString();
+      document.getElementById("routeDirections").href = "https://www.google.com/maps/dir/?" +
+        new URLSearchParams({ api: "1", origin, destination, travelmode: "driving" }).toString();
+      routePreview.classList.remove("hidden");
+      if (routePreview.open && routeMap.src !== routeEmbedUrl) routeMap.src = routeEmbedUrl;
+    }
+
     async function calculateQuote() {
       const pickup = document.getElementById("pickup").value.trim();
       const dropoff = document.getElementById("dropoff").value.trim();
@@ -663,6 +699,7 @@
         const estMiles = Math.max(1, Math.round(distanceMiles(p1, p2) * ROAD_FACTOR));
         const totalPrice = (selectedVehicle.minFare * 100 + estMiles * Math.round(selectedVehicle.perMile * 100)) / 100;
 
+        updateRoutePreview(p1, p2);
         document.getElementById("milesOut").textContent = `~${estMiles} miles`;
         document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[urgency] || "Same Day";
         document.getElementById("totalPriceOut").textContent = fmtGBP(totalPrice);
@@ -694,6 +731,7 @@
 
     // Swap Pickup & Dropoff
     document.getElementById("swapBtn").addEventListener("click", () => {
+      clearRoutePreview();
       const pEl = document.getElementById("pickup");
       const dEl = document.getElementById("dropoff");
       const tmpVal = pEl.value;
