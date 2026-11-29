@@ -304,6 +304,7 @@
           <span class="inline-block bg-emerald-100 text-emerald-900 text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full">
             Payment Confirmed
           </span>
+          <a id="bookingTrackingLink" class="hidden mt-2 inline-block font-semibold text-blue-700 underline">Track this delivery</a>
           <h3 class="text-2xl sm:text-3xl font-extrabold mt-2">Ref: <span id="refCodeOut" class="text-[#0B4FBE]">OCX-0000</span></h3>
           <p class="text-sm text-zinc-600 mt-1">We're assigning your dedicated driver and will send confirmation &amp; live updates.</p>
         </div>
@@ -953,9 +954,27 @@
     setupAddressAutocomplete("dropoff", "dropoffSuggestions", "dropoff");
     if (coordsCache.pickup && coordsCache.dropoff) calculateQuote();
 
+    async function attachTrackingLink(sessionId) {
+      if (!sessionId) return;
+      try {
+        const response = await fetch('/api/tracking', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId })
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.token) return;
+        const link = document.getElementById('bookingTrackingLink');
+        link.href = '/track#id=' + encodeURIComponent(data.token);
+        link.classList.remove('hidden');
+      } catch {
+        // The booking confirmation remains available if tracking is down.
+      }
+    }
+
     (function checkStripeReturn() {
       const params = new URLSearchParams(window.location.search);
       if (params.get("paid") === "1") {
+        attachTrackingLink(params.get("session_id"));
         const ref = params.get("ref") || "OCX-0000";
         const saved = JSON.parse(localStorage.getItem(`oclex_booking_${ref}`) || "null");
         if (saved) {

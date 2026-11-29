@@ -67,6 +67,7 @@ export async function onRequestPost(context) {
     // Full booking metadata for dispatch in Stripe Dashboard & webhooks
     const metadata = {
       booking_ref: ref,
+      tracking_token: crypto.randomUUID(),
       customer_name: customerName.slice(0, 200),
       customer_contact: customerContact.slice(0, 200),
       pickup_postcode: pickupPostcode || '',
