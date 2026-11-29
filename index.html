@@ -249,24 +249,21 @@
           </div>
         </div>
 
-        <div class="border-t border-zinc-200 pt-4 flex items-baseline justify-between">
-          <span class="font-bold text-zinc-950">Total to pay</span>
-          <span class="text-right"><span id="totalPriceOut" class="text-3xl font-extrabold text-[#0B4FBE]">—</span> <span class="text-xs font-medium text-zinc-600">final price</span></span>
+        <div class="border-t border-zinc-200 pt-4 flex items-start justify-between">
+          <span class="font-bold text-zinc-950">Quoted price</span>
+          <span class="text-right"><span id="totalPriceOut" class="text-3xl font-extrabold text-[#0B4FBE]">—</span> <span class="block text-xs font-medium text-zinc-600">Total payable</span></span>
         </div>
 
         <p class="text-[11px] text-zinc-400 leading-relaxed">
           Your quote combines the starting charge and a per-mile charge for the full estimated distance. Secure card checkout via Stripe with instant booking reference.
         </p>
-        <!-- Required Terms & Conditions Checkbox + Summary -->
+        <!-- Required Terms & Conditions Checkbox -->
         <div class="bg-white p-4 rounded-xl border border-zinc-200">
           <label class="flex items-start gap-2.5 cursor-pointer select-none">
             <input type="checkbox" id="termsCheckbox" class="mt-0.5 h-4 w-4 rounded border-zinc-300 text-[#0B4FBE] focus:ring-[#0B4FBE] cursor-pointer" />
             <span class="text-xs text-zinc-700 leading-relaxed">
               I agree to the
               <button type="button" id="openTermsBtn" class="font-bold text-[#0B4FBE] underline hover:text-blue-800">Terms &amp; Conditions</button>.
-              <span class="text-zinc-500 block mt-0.5">
-                Bookings are subject to vehicle availability (full refund if unfulfilled), 15 mins free waiting time, accurate weight/size declaration, weather/traffic conditions, and legal goods only.
-              </span>
             </span>
           </label>
         </div>
