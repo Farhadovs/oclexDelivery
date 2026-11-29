@@ -255,7 +255,7 @@
         </div>
 
         <p class="text-[11px] text-zinc-400 leading-relaxed">
-          The starting charge includes the first 10 estimated miles. Extra miles are charged at the selected vehicle’s rate. Secure card checkout via Stripe with instant booking reference.
+          Your quote combines the starting charge and a per-mile charge for the full estimated distance. Secure card checkout via Stripe with instant booking reference.
         </p>
         <!-- Required Terms & Conditions Checkbox + Summary -->
         <div class="bg-white p-4 rounded-xl border border-zinc-200">
@@ -381,7 +381,6 @@
 
   <script>
     const ROAD_FACTOR = 1.25;
-    const INCLUDED_MILES = 10;
     const WHATSAPP_NUMBER = "447940000420";
     const DRAFT_KEY = "oclex_draft_v3";
 
@@ -659,8 +658,7 @@
       try {
         const [p1, p2] = await Promise.all([resolveCoords(pickup, "pickup"), resolveCoords(dropoff, "dropoff")]);
         const estMiles = Math.max(1, Math.round(distanceMiles(p1, p2) * ROAD_FACTOR));
-        const extraMiles = Math.max(0, estMiles - INCLUDED_MILES);
-        const totalPrice = (selectedVehicle.minFare * 100 + extraMiles * Math.round(selectedVehicle.perMile * 100)) / 100;
+        const totalPrice = (selectedVehicle.minFare * 100 + estMiles * Math.round(selectedVehicle.perMile * 100)) / 100;
 
         document.getElementById("milesOut").textContent = `~${estMiles} miles`;
         document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[urgency] || "Same Day";
