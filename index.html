@@ -118,7 +118,7 @@
         <!-- Collection & Delivery with Swap Button -->
         <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 space-y-3">
           <div class="relative">
-            <label for="pickup" class="block text-xs font-extrabold uppercase tracking-wider text-[#0B4FBE] mb-1">
+            <label for="pickup" class="block text-base font-semibold text-[#0B4FBE] mb-1">
               Collection Address or Postcode <span class="text-red-500">*</span>
             </label>
             <input type="text" id="pickup" autocomplete="off" placeholder="Start typing an address or postcode"
@@ -139,7 +139,7 @@
           </div>
 
           <div class="relative">
-            <label for="dropoff" class="block text-xs font-extrabold uppercase tracking-wider text-zinc-900 mb-1">
+            <label for="dropoff" class="block text-base font-semibold text-zinc-900 mb-1">
               Delivery Address or Postcode <span class="text-red-500">*</span>
             </label>
             <input type="text" id="dropoff" autocomplete="off" placeholder="Start typing an address or postcode"
@@ -151,13 +151,13 @@
 
         <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 space-y-3">
           <div class="flex items-center justify-between gap-3">
-            <h3 class="font-bold text-sm">Collection date &amp; time</h3>
+            <h3 class="font-bold text-base">Collection date &amp; time</h3>
             <button type="button" id="collectNowBtn" class="text-sm font-bold text-[#0B4FBE] underline">Today · Now</button>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div><label for="collectionDate" class="block text-xs font-semibold mb-1">Collection date</label>
+            <div><label for="collectionDate" class="block text-base font-semibold mb-1">Collection date</label>
               <input id="collectionDate" type="date" class="w-full min-w-0 border border-zinc-300 rounded-lg px-2 py-3 bg-zinc-50" /></div>
-            <div><label for="collectionTime" class="block text-xs font-semibold mb-1">Ready from</label>
+            <div><label for="collectionTime" class="block text-base font-semibold mb-1">Ready from</label>
               <input id="collectionTime" type="time" class="w-full min-w-0 border border-zinc-300 rounded-lg px-2 py-3 bg-zinc-50" /></div>
           </div>
           <p id="collectionHint" class="text-xs text-zinc-500" aria-live="polite">Today · Now — collection as soon as a driver is available. UK time.</p>
@@ -172,56 +172,62 @@
 
         <!-- Timing + Parcel Description/Weight + Optional Notes -->
         <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 space-y-4">
-          <div>
-            <label for="urgency" class="block text-xs font-semibold text-zinc-700 mb-1">Delivery speed</label>
-            <select id="urgency" class="w-full px-4 py-2.5 text-sm font-medium rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE]">
-              <option value="asap" selected>ASAP — Direct delivery after collection</option>
-              <option value="same_day">Same Day — On your collection date</option>
-            </select>
-            <p id="urgencyHint" class="text-xs text-zinc-500 mt-1.5">
+          <fieldset id="urgency" aria-describedby="urgencyHint">
+            <legend class="mb-2 text-base font-bold text-zinc-900">Delivery speed</legend>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-base font-semibold has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50">
+                <input type="radio" name="urgency" value="asap" checked class="h-4 w-4 shrink-0 accent-blue-700" />
+                ASAP
+              </label>
+              <label class="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-base font-semibold has-[:checked]:border-blue-700 has-[:checked]:bg-blue-50">
+                <input type="radio" name="urgency" value="same_day" class="h-4 w-4 shrink-0 accent-blue-700" />
+                Same Day
+              </label>
+            </div>
+            <p id="urgencyHint" aria-live="polite" class="mt-2 text-sm text-zinc-600">
               Direct delivery after collection, subject to driver availability and road conditions.
             </p>
-          </div>
+          </fieldset>
 
           <div>
-            <label for="parcelDetails" class="block text-xs font-semibold text-zinc-700 mb-1">
+            <label for="parcelDetails" class="block text-base font-semibold text-zinc-900 mb-1">
               Parcel Description &amp; Approx. Weight / Size <span class="text-red-500">*</span>
             </label>
             <input type="text" id="parcelDetails" placeholder="Items, approx. weight and dimensions"
-                   class="w-full px-4 py-2.5 text-sm rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
+                   class="w-full px-4 py-2.5 text-base rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
           </div>
 
           <div>
-            <label for="bookingNotes" class="block text-xs font-semibold text-zinc-700 mb-1">
+            <label for="bookingNotes" class="block text-base font-semibold text-zinc-900 mb-1">
               Collection / Delivery Notes <span class="text-zinc-400 font-normal">(Optional)</span>
             </label>
             <input type="text" id="bookingNotes" placeholder="Site contact, loading bay, gate code or opening hours"
-                   class="w-full px-4 py-2.5 text-sm rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
+                   class="w-full px-4 py-2.5 text-base rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
           </div>
         </div>
 
         <!-- Required Contact Details (Full Name + Mobile or Email) -->
         <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 grid sm:grid-cols-2 gap-3">
           <div>
-            <label for="customerName" class="block text-xs font-semibold text-zinc-700 mb-1">
+            <label for="customerName" class="block text-base font-semibold text-zinc-900 mb-1">
               Full Name <span class="text-red-500">*</span>
             </label>
             <input type="text" id="customerName" autocomplete="name" placeholder="Your full name"
-                   class="w-full px-4 py-2.5 text-sm rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
+                   class="w-full px-4 py-2.5 text-base rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
           </div>
           <div>
-            <label for="contactInfo" class="block text-xs font-semibold text-zinc-700 mb-1">
+            <label for="contactInfo" class="block text-base font-semibold text-zinc-900 mb-1">
               Collection Mobile Number <span class="text-red-500">*</span>
             </label>
             <input type="tel" id="contactInfo" inputmode="tel" autocomplete="tel" placeholder="Your mobile number"
-                   class="w-full px-4 py-2.5 text-sm rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
+                   class="w-full px-4 py-2.5 text-base rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
           </div>
         </div>
 
         <div class="bg-white p-4 rounded-xl border border-zinc-200 space-y-3">
           <label class="flex items-center gap-2 text-sm"><input id="sameDeliveryPhone" type="checkbox" checked class="h-4 w-4" />Delivery phone is the same as collection</label>
           <div id="deliveryPhoneWrap" class="hidden">
-            <label for="deliveryPhone" class="block text-xs font-semibold mb-1">Delivery phone number *</label>
+            <label for="deliveryPhone" class="block text-base font-semibold mb-1">Delivery phone number *</label>
             <input id="deliveryPhone" type="tel" inputmode="tel" autocomplete="off" placeholder="Recipient’s phone number" class="w-full px-4 py-3 rounded-lg border border-zinc-300 placeholder:text-zinc-300" />
           </div>
         </div>
@@ -643,7 +649,7 @@
     async function calculateQuote() {
       const pickup = document.getElementById("pickup").value.trim();
       const dropoff = document.getElementById("dropoff").value.trim();
-      const urgency = document.getElementById("urgency").value;
+      const urgency = selectedUrgency();
       const statusEl = document.getElementById("statusMsg");
 
       if (!pickup || !dropoff) {
@@ -702,6 +708,10 @@
       if (pEl.value.trim() && dEl.value.trim()) calculateQuote();
     });
 
+    function selectedUrgency() {
+      return document.querySelector('input[name="urgency"]:checked').value;
+    }
+
     // Urgency Change
     document.getElementById("urgency").addEventListener("change", (e) => {
       document.getElementById("urgencyHint").textContent = URGENCY_HINTS[e.target.value] || "";
@@ -741,7 +751,7 @@
         pickup: document.getElementById("pickup").value,
         dropoff: document.getElementById("dropoff").value,
         coordsCache,
-        urgency: document.getElementById("urgency").value,
+        urgency: selectedUrgency(),
         parcelDetails: document.getElementById("parcelDetails").value,
         bookingNotes: document.getElementById("bookingNotes").value,
         customerName: document.getElementById("customerName").value,
@@ -774,7 +784,7 @@
           coordsCache.dropoff = d.coordsCache.dropoff || null;
         }
         if (d.urgency) {
-          document.getElementById("urgency").value = d.urgency;
+          document.querySelector(`input[name="urgency"][value="${d.urgency}"]`).checked = true;
           document.getElementById("urgencyHint").textContent = URGENCY_HINTS[d.urgency] || "";
           document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[d.urgency] || "Same Day";
         }
@@ -898,8 +908,8 @@
     restoreDraft();
     updateCollection();
     updateDeliveryPhone();
-    document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[document.getElementById("urgency").value];
-    document.getElementById("urgencyHint").textContent = URGENCY_HINTS[document.getElementById("urgency").value];
+    document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[selectedUrgency()];
+    document.getElementById("urgencyHint").textContent = URGENCY_HINTS[selectedUrgency()];
     renderVehicles();
     setupAddressAutocomplete("pickup", "pickupSuggestions", "pickup");
     setupAddressAutocomplete("dropoff", "dropoffSuggestions", "dropoff");
