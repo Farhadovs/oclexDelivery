@@ -91,6 +91,17 @@
       <button class="button">Load deliveries</button>
     </form>
     <p id="admin-message" role="status"></p>
+    <div id="dispatch-controls" class="hidden mt-6 space-y-4">
+      <div id="dispatch-counts" class="grid grid-cols-2 gap-2 sm:grid-cols-5"></div>
+      <div class="flex flex-wrap gap-3">
+        <label class="text-sm font-semibold">Find by booking reference
+          <input id="dispatch-search" type="search" placeholder="OCX-1234" class="block rounded-lg border border-zinc-300 p-2">
+        </label>
+        <label class="text-sm font-semibold">Status
+          <select id="dispatch-filter" class="block rounded-lg border border-zinc-300 p-2"><option value="">All statuses</option></select>
+        </label>
+      </div>
+    </div>
     <div id="admin-list" class="mt-5 space-y-3"></div>
   </section>
 </main>
@@ -109,16 +120,83 @@
     if (!response.ok) throw new Error(data.error);
     return data;
   }
-  async function loadDeliveries() {
+  const search = document.getElementById('dispatch-search');
+  const filter = document.getElementById('dispatch-filter');
+  const counts = document.getElementById('dispatch-counts');
+  let deliveries = [];
+  stages.forEach((stage, index) => filter.add(new Option(stage, index)));
+
+  async function showDetails(delivery, container) {
+    container.textContent = 'Loading booking details…';
+    try {
+      const { details } = await adminRequest({ action: 'details', token: delivery.token });
+      const fields = document.createElement('dl');
+      fields.className = 'grid gap-3 sm:grid-cols-2';
+      for (const [label, value] of Object.entries(details)) {
+        if (!value) continue;
+        const field = document.createElement('div');
+        const title = document.createElement('dt');
+        title.className = 'font-semibold';
+        title.textContent = label;
+        const description = document.createElement('dd');
+        description.className = 'break-words whitespace-pre-wrap';
+        description.textContent = value;
+        field.append(title, description);
+        fields.append(field);
+      }
+      container.replaceChildren(fields);
+    } catch (error) {
+      container.textContent = error.message;
+    }
+  }
+
+  function renderDeliveries() {
     list.replaceChildren();
-    const data = await adminRequest({ action: 'list' });
-    message.textContent = data.deliveries.length ? '' : 'No tracked deliveries yet.';
-    for (const delivery of data.deliveries) {
+    counts.replaceChildren();
+    const totals = stages.map((_, index) => deliveries.filter(delivery => delivery.status === index).length);
+    stages.forEach((stage, index) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'rounded-xl border border-zinc-200 bg-white p-3 text-left text-sm font-semibold';
+      card.textContent = stage + ' · ' + totals[index];
+      card.setAttribute('aria-pressed', String(filter.value === String(index)));
+      card.addEventListener('click', () => {
+        filter.value = filter.value === String(index) ? '' : String(index);
+        renderDeliveries();
+      });
+      counts.append(card);
+    });
+    const term = search.value.trim().toUpperCase();
+    const matches = deliveries.filter(delivery => delivery.reference.includes(term) &&
+      (filter.value === '' || String(delivery.status) === filter.value));
+    message.textContent = matches.length ? '' : deliveries.length ? 'No deliveries match your filters.' : 'No tracked deliveries yet.';
+    for (const delivery of matches) {
+      const card = document.createElement('details');
+      card.className = 'rounded-xl border border-zinc-200 bg-white p-4';
+      const summary = document.createElement('summary');
+      summary.className = 'cursor-pointer font-bold';
+      summary.textContent = delivery.reference + ' · ' + stages[delivery.status];
+      const details = document.createElement('div');
+      details.className = 'mt-4 border-t border-zinc-200 pt-4 text-sm';
       const row = document.createElement('form');
-      row.className = 'flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4';
+      row.className = 'mt-4 flex flex-wrap items-center gap-3';
       const link = document.createElement('a');
       link.href = '/track#id=' + encodeURIComponent(delivery.token);
-      link.textContent = delivery.reference;
+      link.textContent = 'Customer tracking link';
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'underline';
+      copy.textContent = 'Copy tracking link';
+      copy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(link.href);
+          message.textContent = 'Tracking link copied.';
+        } catch {
+          message.textContent = 'Open the tracking link to copy it from the address bar.';
+        }
+      });
       const select = document.createElement('select');
       select.className = 'rounded-lg border border-zinc-300 p-2';
       select.setAttribute('aria-label', 'Status for ' + delivery.reference);
@@ -127,7 +205,11 @@
       const save = document.createElement('button');
       save.className = 'button';
       save.textContent = 'Save status';
-      row.append(link, select, save);
+      row.append(select, save, link, copy);
+      card.append(summary, details, row);
+      card.addEventListener('toggle', () => {
+        if (card.open && !details.hasChildNodes()) showDetails(delivery, details);
+      });
       row.addEventListener('submit', async (event) => {
         event.preventDefault();
         save.disabled = true;
@@ -140,13 +222,27 @@
           save.disabled = false;
         }
       });
-      list.append(row);
+      list.append(card);
     }
   }
+
+  async function loadDeliveries() {
+    const { deliveries: latest } = await adminRequest({ action: 'list' });
+    deliveries = latest;
+    document.getElementById('dispatch-controls').classList.remove('hidden');
+    renderDeliveries();
+  }
+  search.addEventListener('input', renderDeliveries);
+  filter.addEventListener('change', renderDeliveries);
   adminForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     try { await loadDeliveries(); }
-    catch (error) { message.textContent = error.message; }
+    catch (error) {
+      deliveries = [];
+      list.replaceChildren();
+      document.getElementById('dispatch-controls').classList.add('hidden');
+      message.textContent = error.message;
+    }
   });
 </script>
   <footer id="contact" class="bg-zinc-950 text-zinc-400 py-10 text-sm">

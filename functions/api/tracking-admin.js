@@ -13,6 +13,30 @@ export async function onRequestPost({ request, env }) {
       const { results } = await env.TRACKING_DB.prepare('SELECT token, reference, status, updated_at FROM deliveries ORDER BY updated_at DESC LIMIT 100').all();
       return reply({ deliveries: results });
     }
+    if (body?.action === 'details') {
+      if (typeof body.token !== 'string' || !/^[0-9a-f-]{36}$/.test(body.token)) return reply({ error: 'Invalid delivery.' }, 400);
+      if (!env.STRIPE_SECRET_KEY) return reply({ error: 'Booking details are temporarily unavailable.' }, 503);
+      const table = await env.TRACKING_DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'delivery_sessions'").first();
+      const row = table && await env.TRACKING_DB.prepare('SELECT session_id FROM delivery_sessions WHERE token = ?').bind(body.token).first();
+      if (!row) return reply({ error: 'This delivery has no linked payment details.' }, 404);
+      const response = await fetch('https://api.stripe.com/v1/checkout/sessions/' + encodeURIComponent(row.session_id), {
+        headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY }
+      });
+      if (!response.ok) return reply({ error: 'Could not load booking details from Stripe.' }, 502);
+      const session = await response.json();
+      if (session.payment_status !== 'paid' || session.metadata?.tracking_token !== body.token) {
+        return reply({ error: 'Payment details could not be verified.' }, 409);
+      }
+      const m = session.metadata;
+      return reply({ details: {
+        'Customer': m.customer_name, 'Collection contact': m.customer_contact,
+        'Delivery phone': m.delivery_contact_phone, 'Collection address': m.pickup_address,
+        'Delivery address': m.dropoff_address, 'Collection time': m.collection_time,
+        'Vehicle': m.vehicle, 'Service': m.urgency, 'Parcel': m.parcel_details,
+        'Notes': m.notes, 'Amount paid': Number.isInteger(session.amount_total)
+          ? new Intl.NumberFormat('en-GB', { style: 'currency', currency: session.currency }).format(session.amount_total / 100) : ''
+      } });
+    }
     if (body?.action !== 'update' || typeof body.token !== 'string' ||
         !Number.isInteger(body.stage) || !statuses[body.stage] ||
         !Number.isInteger(body.previousStage)) return reply({ error: 'Invalid update.' }, 400);

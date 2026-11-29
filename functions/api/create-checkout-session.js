@@ -70,6 +70,8 @@ export async function onRequestPost(context) {
       tracking_token: crypto.randomUUID(),
       customer_name: customerName.slice(0, 200),
       customer_contact: customerContact.slice(0, 200),
+      collection_time: String(body.collectionLabel || '').slice(0, 100),
+      delivery_contact_phone: String(body.deliveryPhone || '').slice(0, 100),
       pickup_postcode: pickupPostcode || '',
       pickup_address: pickup.slice(0, 250),
       dropoff_postcode: dropoffPostcode || '',
