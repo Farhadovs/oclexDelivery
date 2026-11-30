@@ -64,6 +64,7 @@
         <a href="/guides" class="hover:text-[#0B4FBE] transition">Delivery Guides</a>
         <a href="/about.html" class="hover:text-[#0B4FBE] transition">About Us</a>
         <a href="/contact" class="hover:text-[#0B4FBE] transition">Contact</a>
+        <a href="/account" class="hover:text-[#0B4FBE] transition">Account</a>
       </nav>
       <a href="/track" class="ml-auto mr-3 text-sm font-semibold text-zinc-700 md:hidden">Track</a>
 
@@ -120,6 +121,7 @@
         <!-- Collection & Delivery with Swap Button -->
         <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 space-y-3">
           <div class="relative">
+            <a id="quoteAccountLink" href="/account" class="mb-3 inline-block text-sm font-semibold text-[#0B4FBE] underline">Sign in to use saved addresses</a>
             <label for="pickup" class="block text-base font-semibold text-[#0B4FBE] mb-1">
               Collection Address or Postcode <span class="text-red-500">*</span>
             </label>
@@ -400,7 +402,7 @@
         </button>
       </div>
     </div>
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 mt-4"><a href="/about.html" class="underline text-white">About OCLEX</a> <a href="/contact" class="ml-4 underline text-white">Contact</a> <a href="/track" class="ml-4 underline text-white">Track</a> <a href="/guides" class="ml-4 underline text-white">Delivery Guides</a></div>
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 mt-4"><a href="/about.html" class="underline text-white">About OCLEX</a> <a href="/contact" class="ml-4 underline text-white">Contact</a> <a href="/track" class="ml-4 underline text-white">Track</a> <a href="/guides" class="ml-4 underline text-white">Delivery Guides</a> <a href="/account" class="ml-4 underline text-white">Account</a></div>
   </footer>
 
   <!-- TERMS & CONDITIONS MODAL -->
@@ -626,6 +628,42 @@
       })).filter((item) => item.label);
     }
 
+    let savedAddresses = [];
+
+    function addSavedAddressPicker(input) {
+      if (!savedAddresses.length || input.parentElement.querySelector("[data-saved-addresses]")) return;
+      const picker = document.createElement("select");
+      picker.dataset.savedAddresses = "";
+      picker.setAttribute("aria-label", "Choose a saved address for " + input.closest("label, div").textContent.trim().split("\n")[0]);
+      picker.className = "mt-2 w-full rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm text-[#0B4FBE]";
+      picker.add(new Option("Choose a saved address", ""));
+      for (const item of savedAddresses) picker.add(new Option(item.label + " · " + item.address, item.id));
+      picker.addEventListener("change", () => {
+        const selected = savedAddresses.find(item => item.id === picker.value);
+        picker.value = "";
+        if (!selected) return;
+        input.value = selected.address.replace(/\s+/g, " ");
+        input.dispatchEvent(new Event("input"));
+        input.dispatchEvent(new Event("change"));
+      });
+      (input.closest("label") || input).after(picker);
+    }
+
+    async function loadSavedAddresses() {
+      try {
+        const response = await fetch("/api/customer-account", {
+          method: "POST", referrerPolicy: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "state" })
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!data.customer || !Array.isArray(data.addresses)) return;
+        savedAddresses = data.addresses;
+        document.getElementById("quoteAccountLink").textContent = "Manage saved addresses";
+        for (const input of document.querySelectorAll("#pickup, #dropoff, #extraStops [data-address]")) addSavedAddressPicker(input);
+      } catch { /* The guest quote remains available. */ }
+    }
+
     const stopList = document.getElementById("extraStops");
     const stopTypes = { delivery: "Deliver", collection: "Collect", both: "Collect and deliver" };
     let stopSerial = 0;
@@ -680,6 +718,7 @@
       notes.value = initial.notes || "";
       stopList.append(card);
       const detach = setupAddressAutocomplete(address.id, box.id, key);
+      addSavedAddressPicker(address);
       type.addEventListener("change", stopsChanged);
       notes.addEventListener("input", saveDraft);
       address.addEventListener("change", stopsChanged);
@@ -1163,6 +1202,7 @@
     renderVehicles();
     setupAddressAutocomplete("pickup", "pickupSuggestions", "pickup");
     setupAddressAutocomplete("dropoff", "dropoffSuggestions", "dropoff");
+    loadSavedAddresses();
     if (document.getElementById("pickup").value.trim() && document.getElementById("dropoff").value.trim()) calculateQuote();
 
     async function attachTrackingLink(sessionId) {
