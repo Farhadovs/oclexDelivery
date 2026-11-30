@@ -24,7 +24,7 @@ export async function onRequestPost({ request, env }) {
         return reply({ sent: true });
       } catch (error) {
         return reply({ error: error.message.startsWith('Zoho ') || error.message.startsWith('The authorized Zoho')
-          ? error.message : 'Could not connect to Zoho Mail.' }, 502);
+          ? error.message : 'Could not connect to Zoho Mail.' }, 424);
       }
     }
     if (body?.action === 'list') {
