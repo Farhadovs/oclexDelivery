@@ -538,7 +538,20 @@
     }
 
 
+    let mapsReady;
+    const mapsLoaded = new Promise(resolve => { mapsReady = resolve; });
+    window.oclexMapsReady = mapsReady;
+
     async function loadPlacesLibrary() {
+      if (!window.google?.maps?.importLibrary && !window.google?.maps?.places?.AutocompleteSuggestion) {
+        let timer;
+        try {
+          await Promise.race([
+            mapsLoaded,
+            new Promise(resolve => { timer = setTimeout(resolve, 5000); })
+          ]);
+        } finally { clearTimeout(timer); }
+      }
       if (window.google?.maps?.places?.AutocompleteSuggestion && window.google?.maps?.places?.Place) {
         return window.google.maps.places;
       }
@@ -797,11 +810,12 @@
     });
 
     function updateRoutePreview(collection, delivery, stops) {
-      const origin = `${collection.lat},${collection.lon}`;
-      const destination = `${delivery.lat},${delivery.lon}`;
+      const locationParam = point => typeof point === "string" ? point : `${point.lat},${point.lon}`;
+      const origin = locationParam(collection);
+      const destination = locationParam(delivery);
       const key = "AIzaSyC9B026fxSUX7f7q15SfRVUTh4gWTzxZys";
       const params = new URLSearchParams({ key, origin, destination, mode: "driving" });
-      const waypoints = stops.map(point => `${point.lat},${point.lon}`).join("|");
+      const waypoints = stops.map(locationParam).join("|");
       const notice = document.getElementById("routePreviewNotice");
       const directions = document.getElementById("routeDirections");
       notice.classList.toggle("hidden", stops.length <= 20);
@@ -843,6 +857,10 @@
       return entry.promise;
     }
 
+    function quotePostcode(address, point) {
+      return point?.postcode || address.match(/\b(?:GIR\s?0AA|[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2})\b/i)?.[0].toUpperCase() || address.slice(0, 100);
+    }
+
     async function calculateQuote() {
       const version = ++quoteVersion;
       const stops = getStops();
@@ -860,21 +878,25 @@
       try {
         if (stops.some(stop => !stop.address)) throw new Error("Enter an address for every stop, or remove any empty stops.");
         const locations = [{ address: pickup, id: "pickup" }, ...stops, { address: dropoff, id: "dropoff" }];
-        const points = await Promise.all(locations.map(location => resolveCoords(location.address, location.id)));
-        if (version !== quoteVersion) return null;
-        const p1 = points[0];
-        const p2 = points.at(-1);
-        const routeMiles = points.slice(1).reduce((miles, point, index) => miles + distanceMiles(points[index], point), 0);
+        // Google Routes can quote a typed address even if Places suggestions have not loaded.
         const drivingMiles = await quoteRoadMileage(pickup, stops, dropoff);
         if (version !== quoteVersion) return null;
-        const estMiles = drivingMiles ?? Math.max(1, Math.round(routeMiles * ROAD_FACTOR));
+        let estMiles = drivingMiles;
+        let preview = locations.map(location => coordsCache[location.id] || location.address);
+        if (drivingMiles === null) {
+          const points = await Promise.all(locations.map(location => resolveCoords(location.address, location.id)));
+          if (version !== quoteVersion) return null;
+          const routeMiles = points.slice(1).reduce((miles, point, index) => miles + distanceMiles(points[index], point), 0);
+          estMiles = Math.max(1, Math.round(routeMiles * ROAD_FACTOR));
+          preview = points;
+        }
         const stopFee = stops.length * 10;
         const totalPrice = (selectedVehicle.minFare * 100 + estMiles * Math.round(selectedVehicle.perMile * 100) + stopFee * 100) / 100;
         const stopQuote = document.getElementById("extraStopQuote");
         stopQuote.textContent = `${stops.length} extra ${stops.length === 1 ? "stop" : "stops"} × £10 = ${fmtGBP(stopFee)} included`;
         stopQuote.classList.toggle("hidden", !stops.length);
 
-        updateRoutePreview(p1, p2, points.slice(1, -1));
+        updateRoutePreview(preview[0], preview.at(-1), preview.slice(1, -1));
         document.getElementById("milesOut").textContent = `~${estMiles} miles`;
         document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[urgency] || "Same Day";
         document.getElementById("totalPriceOut").textContent = fmtGBP(totalPrice);
@@ -885,9 +907,9 @@
           deliveryPhone: document.getElementById("sameDeliveryPhone").checked ? document.getElementById("contactInfo").value.trim() : document.getElementById("deliveryPhone").value.trim(),
           pickup,
           stops: stops.map(({ type, address, notes }) => ({ type, address, notes })),
-          pickupPostcode: p1.postcode || pickup.split(" ")[0],
+          pickupPostcode: quotePostcode(pickup, coordsCache.pickup),
           dropoff,
-          dropoffPostcode: p2.postcode || dropoff.split(" ")[0],
+          dropoffPostcode: quotePostcode(dropoff, coordsCache.dropoff),
           urgency,
           urgencyLabel: URGENCY_LABELS[urgency] || "Same Day",
           parcelDetails: document.getElementById("parcelDetails").value.trim(),
@@ -1141,7 +1163,7 @@
     renderVehicles();
     setupAddressAutocomplete("pickup", "pickupSuggestions", "pickup");
     setupAddressAutocomplete("dropoff", "dropoffSuggestions", "dropoff");
-    if (coordsCache.pickup && coordsCache.dropoff) calculateQuote();
+    if (document.getElementById("pickup").value.trim() && document.getElementById("dropoff").value.trim()) calculateQuote();
 
     async function attachTrackingLink(sessionId) {
       if (!sessionId) return;
@@ -1178,6 +1200,6 @@
       }
     })();
   </script>
-  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDCu3lGD5AAGUirPUw5U1bahqf_j8psDfQ&libraries=places&region=GB" async defer></script>
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDCu3lGD5AAGUirPUw5U1bahqf_j8psDfQ&libraries=places&region=GB&callback=oclexMapsReady" async defer></script>
 </body>
 </html>
