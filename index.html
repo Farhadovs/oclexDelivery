@@ -140,9 +140,39 @@
             </button>
           </div>
 
+          <div id="extraStops" class="space-y-3"></div>
+          <button type="button" id="addExtraStop" class="min-h-11 rounded-lg border border-blue-200 px-3 text-sm font-bold text-[#0B4FBE]">+ Add a stop · £10</button>
+          <p id="stopChange" class="sr-only" role="status"></p>
+          <template id="extraStopTemplate">
+            <div class="space-y-2 rounded-xl border border-blue-100 bg-blue-50/40 p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="font-bold" data-stop-number></h4>
+                <div class="flex flex-wrap gap-3 text-xs font-semibold text-[#0B4FBE]">
+                  <button type="button" data-up>Move up</button>
+                  <button type="button" data-down>Move down</button>
+                  <button type="button" data-remove>Remove</button>
+                </div>
+              </div>
+              <label class="block text-sm font-semibold">Stop type
+                <select class="mt-1 block w-full rounded-lg border border-zinc-300 bg-white p-2 text-base" data-type>
+                  <option value="delivery">Deliver</option><option value="collection">Collect</option><option value="both">Collect and deliver</option>
+                </select>
+              </label>
+              <div class="relative">
+                <label class="block text-sm font-semibold">Stop address or postcode
+                  <input autocomplete="off" maxlength="300" class="mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base" data-address>
+                </label>
+                <div data-suggestions class="hidden absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-lg border bg-white shadow-lg"></div>
+              </div>
+              <label class="block text-sm font-semibold">Stop notes <span class="font-normal text-zinc-500">(optional)</span>
+                <input maxlength="250" class="mt-1 block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base" placeholder="Items to collect or deliver" data-notes>
+              </label>
+            </div>
+          </template>
+
           <div class="relative">
             <label for="dropoff" class="block text-base font-semibold text-zinc-900 mb-1">
-              Delivery Address or Postcode <span class="text-red-500">*</span>
+              Final Delivery Address or Postcode <span class="text-red-500">*</span>
             </label>
             <input type="text" id="dropoff" autocomplete="off" placeholder="Start typing an address or postcode"
                    class="w-full px-4 py-3 text-base rounded-lg border border-zinc-300 bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#0B4FBE] placeholder:text-zinc-300" />
@@ -257,10 +287,12 @@
           </div>
         </div>
 
+        <p id="extraStopQuote" class="hidden text-sm text-zinc-700"></p>
         <details id="routePreview" class="hidden rounded-lg border border-zinc-200">
           <summary class="cursor-pointer px-3 py-2 text-sm font-semibold text-[#0B4FBE]">Preview driving route</summary>
           <iframe id="routeMap" class="block h-[220px] w-full border-0" title="Driving route from collection to delivery"
                   referrerpolicy="strict-origin-when-cross-origin" loading="lazy"></iframe>
+          <p id="routePreviewNotice" class="hidden px-3 py-2 text-xs"></p>
           <a id="routeDirections" class="block px-3 py-2 text-xs text-[#0B4FBE] underline"
              target="_blank" rel="noopener">Open in Google Maps</a>
         </details>
@@ -271,7 +303,7 @@
         </div>
 
         <p class="text-[11px] text-zinc-400 leading-relaxed">
-          Your quote combines the starting charge and a per-mile charge for the full estimated distance. Secure card checkout via Stripe with instant booking reference.
+          Your quote combines the starting charge and a per-mile charge for the full estimated distance, plus £10 for each extra stop. Secure card checkout via Stripe with instant booking reference.
         </p>
         <!-- Required Terms & Conditions Checkbox -->
         <div class="bg-white p-4 rounded-xl border border-zinc-200">
@@ -330,6 +362,7 @@
       <div class="bg-white p-5 rounded-xl border border-zinc-200 space-y-2.5 text-sm">
         <h4 class="font-bold text-base mb-2">Booking Summary &amp; Next Steps</h4>
         <p><strong class="text-zinc-950">Customer:</strong> <span id="confCustomer" class="text-zinc-700">—</span></p>
+        <p id="confStops" class="hidden whitespace-pre-line"></p>
         <p><strong class="text-zinc-950">Vehicle &amp; Timing:</strong> <span id="confVehicle" class="text-zinc-700">—</span></p>
         <p><strong class="text-zinc-950">Parcel:</strong> <span id="confParcel" class="text-zinc-700">—</span></p>
         <p id="confNotesRow" class="hidden"><strong class="text-zinc-950">Notes:</strong> <span id="confNotes" class="text-zinc-700">—</span></p>
@@ -580,14 +613,98 @@
       })).filter((item) => item.label);
     }
 
+    const stopList = document.getElementById("extraStops");
+    const stopTypes = { delivery: "Deliver", collection: "Collect", both: "Collect and deliver" };
+    let stopSerial = 0;
+    let quoteVersion = 0;
+
+    function getStops() {
+      return Array.from(stopList.children, card => ({
+        id: card.dataset.key,
+        type: card.querySelector("[data-type]").value,
+        address: card.querySelector("[data-address]").value.trim(),
+        notes: card.querySelector("[data-notes]").value.trim()
+      }));
+    }
+
+    function resetDisplayedQuote() {
+      quoteVersion++;
+      clearRoutePreview();
+      document.getElementById("totalPriceOut").textContent = "—";
+      document.getElementById("milesOut").textContent = "—";
+      document.getElementById("extraStopQuote").classList.add("hidden");
+    }
+
+    function refreshStops() {
+      Array.from(stopList.children).forEach((card, index, cards) => {
+        card.querySelector("[data-stop-number]").textContent = "Stop " + (index + 1);
+        card.querySelector("[data-up]").disabled = index === 0;
+        card.querySelector("[data-down]").disabled = index === cards.length - 1;
+      });
+      document.getElementById("swapBtn").disabled = stopList.children.length > 0;
+      document.getElementById("swapBtn").classList.toggle("hidden", stopList.children.length > 0);
+    }
+
+    function stopsChanged() {
+      resetDisplayedQuote();
+      refreshStops();
+      saveDraft();
+      if (coordsCache.pickup && coordsCache.dropoff && getStops().every(stop => stop.address)) calculateQuote();
+    }
+
+    function addStop(initial = {}) {
+      const card = document.getElementById("extraStopTemplate").content.firstElementChild.cloneNode(true);
+      const key = "extraStop" + (++stopSerial);
+      const address = card.querySelector("[data-address]");
+      const box = card.querySelector("[data-suggestions]");
+      card.dataset.key = key;
+      address.id = key;
+      box.id = key + "Suggestions";
+      address.value = initial.address || "";
+      const type = card.querySelector("[data-type]");
+      type.value = Object.hasOwn(stopTypes, initial.type) ? initial.type : "delivery";
+      const notes = card.querySelector("[data-notes]");
+      notes.value = initial.notes || "";
+      stopList.append(card);
+      const detach = setupAddressAutocomplete(address.id, box.id, key);
+      type.addEventListener("change", stopsChanged);
+      notes.addEventListener("input", saveDraft);
+      address.addEventListener("change", stopsChanged);
+      card.querySelector("[data-up]").addEventListener("click", () => {
+        if (card.previousElementSibling) stopList.insertBefore(card, card.previousElementSibling);
+        stopsChanged();
+      });
+      card.querySelector("[data-down]").addEventListener("click", () => {
+        if (card.nextElementSibling) stopList.insertBefore(card.nextElementSibling, card);
+        stopsChanged();
+      });
+      card.querySelector("[data-remove]").addEventListener("click", () => {
+        detach();
+        delete coordsCache[key];
+        card.remove();
+        stopsChanged();
+        document.getElementById("stopChange").textContent = "Stop removed.";
+      });
+      refreshStops();
+      return address;
+    }
+
+    document.getElementById("addExtraStop").addEventListener("click", () => {
+      const input = addStop();
+      stopsChanged();
+      input.focus();
+    });
+
     function setupAddressAutocomplete(inputId, boxId, cacheKey) {
       const input = document.getElementById(inputId);
       const box = document.getElementById(boxId);
       let timer = null;
+      let revision = 0;
 
       input.addEventListener("input", () => {
+        const current = ++revision;
         coordsCache[cacheKey] = null;
-        clearRoutePreview();
+        resetDisplayedQuote();
         saveDraft();
         clearTimeout(timer);
         const q = input.value.trim();
@@ -597,6 +714,7 @@
         }
         timer = setTimeout(async () => {
           const items = await fetchSuggestions(q);
+          if (current !== revision || !input.isConnected || input.value.trim() !== q) return;
           if (!items.length) {
             box.classList.add("hidden");
             return;
@@ -606,12 +724,14 @@
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "w-full text-left px-3.5 py-2.5 text-sm hover:bg-blue-50 transition";
-            btn.innerHTML = `<div class="font-medium text-zinc-900">${item.label}</div><div class="text-[11px] text-[#0B4FBE]">Tap to select full address</div>`;
+            btn.textContent = item.label;
             btn.addEventListener("click", async () => {
+              const selection = ++revision;
               input.value = item.label;
               box.classList.add("hidden");
               try {
                 const details = await getGooglePlaceDetails(item.prediction, item.label);
+                if (selection !== revision || !input.isConnected) return;
                 input.value = details.formattedAddress;
                 coordsCache[cacheKey] = {
                   lat: details.lat,
@@ -630,9 +750,11 @@
         }, 220);
       });
 
-      document.addEventListener("click", (e) => {
+      const close = (e) => {
         if (!input.contains(e.target) && !box.contains(e.target)) box.classList.add("hidden");
-      });
+      };
+      document.addEventListener("click", close);
+      return () => { clearTimeout(timer); revision++; document.removeEventListener("click", close); };
     }
     
     
@@ -641,8 +763,9 @@
       const matches = await fetchSuggestions(text);
       if (matches.length) {
         const details = await getGooglePlaceDetails(matches[0].prediction, text);
-        coordsCache[cacheKey] = { lat: details.lat, lon: details.lon, postcode: details.postcode };
-        return coordsCache[cacheKey];
+        const point = { lat: details.lat, lon: details.lon, postcode: details.postcode };
+        if (document.getElementById(cacheKey)?.value.trim() === text) coordsCache[cacheKey] = point;
+        return point;
       }
       throw new Error(`Could not find UK address: "${text}"`);
     }
@@ -673,19 +796,35 @@
       if (routePreview.open && routeEmbedUrl && routeMap.src !== routeEmbedUrl) routeMap.src = routeEmbedUrl;
     });
 
-    function updateRoutePreview(collection, delivery) {
+    function updateRoutePreview(collection, delivery, stops) {
       const origin = `${collection.lat},${collection.lon}`;
       const destination = `${delivery.lat},${delivery.lon}`;
       const key = "AIzaSyC9B026fxSUX7f7q15SfRVUTh4gWTzxZys";
       const params = new URLSearchParams({ key, origin, destination, mode: "driving" });
+      const waypoints = stops.map(point => `${point.lat},${point.lon}`).join("|");
+      const notice = document.getElementById("routePreviewNotice");
+      const directions = document.getElementById("routeDirections");
+      notice.classList.toggle("hidden", stops.length <= 20);
+      notice.textContent = "The route has more stops than the map can show. Your quote includes every stop.";
+      routeMap.classList.toggle("hidden", stops.length > 20);
+      directions.classList.toggle("hidden", stops.length > 3);
+      if (stops.length > 20) {
+        routeEmbedUrl = "";
+        routeMap.removeAttribute("src");
+        routePreview.classList.remove("hidden");
+        return;
+      }
+      if (waypoints) params.set("waypoints", waypoints);
       routeEmbedUrl = "https://www.google.com/maps/embed/v1/directions?" + params.toString();
       document.getElementById("routeDirections").href = "https://www.google.com/maps/dir/?" +
-        new URLSearchParams({ api: "1", origin, destination, travelmode: "driving" }).toString();
+        new URLSearchParams({ api: "1", origin, destination, travelmode: "driving", ...(waypoints ? { waypoints } : {}) }).toString();
       routePreview.classList.remove("hidden");
       if (routePreview.open && routeMap.src !== routeEmbedUrl) routeMap.src = routeEmbedUrl;
     }
 
     async function calculateQuote() {
+      const version = ++quoteVersion;
+      const stops = getStops();
       const pickup = document.getElementById("pickup").value.trim();
       const dropoff = document.getElementById("dropoff").value.trim();
       const urgency = selectedUrgency();
@@ -698,11 +837,21 @@
 
       statusEl.textContent = "";
       try {
-        const [p1, p2] = await Promise.all([resolveCoords(pickup, "pickup"), resolveCoords(dropoff, "dropoff")]);
-        const estMiles = Math.max(1, Math.round(distanceMiles(p1, p2) * ROAD_FACTOR));
-        const totalPrice = (selectedVehicle.minFare * 100 + estMiles * Math.round(selectedVehicle.perMile * 100)) / 100;
+        if (stops.some(stop => !stop.address)) throw new Error("Enter an address for every stop, or remove any empty stops.");
+        const locations = [{ address: pickup, id: "pickup" }, ...stops, { address: dropoff, id: "dropoff" }];
+        const points = await Promise.all(locations.map(location => resolveCoords(location.address, location.id)));
+        if (version !== quoteVersion) return null;
+        const p1 = points[0];
+        const p2 = points.at(-1);
+        const routeMiles = points.slice(1).reduce((miles, point, index) => miles + distanceMiles(points[index], point), 0);
+        const estMiles = Math.max(1, Math.round(routeMiles * ROAD_FACTOR));
+        const stopFee = stops.length * 10;
+        const totalPrice = (selectedVehicle.minFare * 100 + estMiles * Math.round(selectedVehicle.perMile * 100) + stopFee * 100) / 100;
+        const stopQuote = document.getElementById("extraStopQuote");
+        stopQuote.textContent = `${stops.length} extra ${stops.length === 1 ? "stop" : "stops"} × £10 = ${fmtGBP(stopFee)} included`;
+        stopQuote.classList.toggle("hidden", !stops.length);
 
-        updateRoutePreview(p1, p2);
+        updateRoutePreview(p1, p2, points.slice(1, -1));
         document.getElementById("milesOut").textContent = `~${estMiles} miles`;
         document.getElementById("serviceSummaryOut").textContent = URGENCY_LABELS[urgency] || "Same Day";
         document.getElementById("totalPriceOut").textContent = fmtGBP(totalPrice);
@@ -712,6 +861,7 @@
           ...collection,
           deliveryPhone: document.getElementById("sameDeliveryPhone").checked ? document.getElementById("contactInfo").value.trim() : document.getElementById("deliveryPhone").value.trim(),
           pickup,
+          stops: stops.map(({ type, address, notes }) => ({ type, address, notes })),
           pickupPostcode: p1.postcode || pickup.split(" ")[0],
           dropoff,
           dropoffPostcode: p2.postcode || dropoff.split(" ")[0],
@@ -727,7 +877,10 @@
         };
         return lastQuote;
       } catch (err) {
-        statusEl.textContent = err.message || "Could not look up one of those locations.";
+        if (version === quoteVersion) {
+          resetDisplayedQuote();
+          statusEl.textContent = err.message || "Could not look up one of those locations.";
+        }
         return null;
       }
     }
@@ -791,7 +944,8 @@
         vehicleId: selectedVehicle.id,
         pickup: document.getElementById("pickup").value,
         dropoff: document.getElementById("dropoff").value,
-        coordsCache,
+        stops: getStops(),
+        coordsCache: { pickup: coordsCache.pickup, dropoff: coordsCache.dropoff },
         urgency: selectedUrgency(),
         parcelDetails: document.getElementById("parcelDetails").value,
         bookingNotes: document.getElementById("bookingNotes").value,
@@ -818,6 +972,7 @@
           selectedVehicle = found;
           document.getElementById("selectedVehicleLabel").textContent = found.name;
         }
+        if (Array.isArray(d.stops)) d.stops.forEach(addStop);
         if (d.pickup) document.getElementById("pickup").value = d.pickup;
         if (d.dropoff) document.getElementById("dropoff").value = d.dropoff;
         if (d.coordsCache) {
@@ -845,6 +1000,9 @@
       document.getElementById("refCodeOut").textContent = refCode;
       document.getElementById("confPickup").textContent = q.pickup + (q.collectionLabel ? ` · ${q.collectionLabel}` : "");
       document.getElementById("confDropoff").textContent = q.dropoff;
+      const bookedStops = document.getElementById("confStops");
+      bookedStops.textContent = (q.stops || []).map((stop, index) => `Stop ${index + 1} · ${stopTypes[stop.type]}: ${stop.address}${stop.notes ? " · " + stop.notes : ""}`).join("\n");
+      bookedStops.classList.toggle("hidden", !q.stops?.length);
       document.getElementById("confCustomer").textContent = `${q.customerName} (${q.customerContact})`;
       document.getElementById("confVehicle").textContent = `${q.vehicleName} (~${q.miles} mi) · ${q.urgencyLabel}`;
       document.getElementById("confParcel").textContent = q.parcelDetails;
@@ -929,7 +1087,8 @@
         `• Collection ready: ${q.collectionLabel}`,
         `• Delivery phone: ${q.deliveryPhone || "Not supplied"}`,
         `• Pickup: ${q.pickup}`,
-        `• Drop-off: ${q.dropoff}`,
+        ...q.stops.map((stop, index) => `• Stop ${index + 1} · ${stopTypes[stop.type]}: ${stop.address}${stop.notes ? " · " + stop.notes : ""}`),
+        `• Final delivery: ${q.dropoff}`,
         q.parcelDetails ? `• Parcel: ${q.parcelDetails}` : null,
         q.bookingNotes ? `• Notes: ${q.bookingNotes}` : null,
         `• Est. Distance & Price: ~${q.miles} mi | ${fmtGBP(q.totalPrice)} Total price`,

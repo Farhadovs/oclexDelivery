@@ -67,10 +67,18 @@ export async function onRequestPost({ request, env }) {
         return reply({ error: 'Payment details could not be verified.' }, 409);
       }
       const m = session.metadata;
+      let itinerary = '';
+      if (Number(m.extra_stop_count) > 0) {
+        const route = await env.TRACKING_DB.prepare('SELECT stops FROM booking_itineraries WHERE token = ?').bind(body.token).first();
+        if (!route) return reply({ error: 'The stop list could not be loaded.' }, 503);
+        const labels = { collection: 'Collect', delivery: 'Deliver', both: 'Collect and deliver' };
+        itinerary = JSON.parse(route.stops).map((stop, index) =>
+          (index + 1) + '. ' + labels[stop.type] + ': ' + stop.address + (stop.notes ? ' · ' + stop.notes : '')).join('\n');
+      }
       return reply({ details: {
         'Customer': m.customer_name, 'Collection contact': m.customer_contact,
         'Delivery phone': m.delivery_contact_phone, 'Collection address': m.pickup_address,
-        'Delivery address': m.dropoff_address, 'Collection time': m.collection_time,
+        'Extra stops in route order': itinerary, 'Final delivery address': m.dropoff_address, 'Collection time': m.collection_time,
         'Vehicle': m.vehicle, 'Service': m.urgency, 'Parcel': m.parcel_details,
         'Notes': m.notes, 'Amount paid': Number.isInteger(session.amount_total)
           ? new Intl.NumberFormat('en-GB', { style: 'currency', currency: session.currency }).format(session.amount_total / 100) : ''
