@@ -35,8 +35,13 @@ async function authorize(env) {
   const accountData = await accounts.json().catch(() => null);
   if (!Array.isArray(accountData?.data)) throw new Error('Zoho returned an unexpected mailbox lookup response.');
   const entries = accountData.data;
-  const entry = Array.isArray(entries) && entries.find(account => account.primaryEmailAddress?.toLowerCase() === sender ||
-    account.sendMailDetails?.some(detail => detail.fromAddress?.toLowerCase() === sender && detail.validated !== false));
+  const isSender = value => typeof value === 'string' && value.trim().toLowerCase() === sender;
+  const entry = entries.find(account =>
+    isSender(account.primaryEmailAddress) || isSender(account.mailboxAddress) ||
+    (Array.isArray(account.emailAddress) && account.emailAddress.some(detail =>
+      isSender(detail?.mailId) && detail.isConfirmed !== false)) ||
+    (Array.isArray(account.sendMailDetails) && account.sendMailDetails.some(detail =>
+      isSender(detail?.fromAddress) && detail.validated !== false)));
   if (!entry?.accountId) throw new Error('The authorized Zoho account cannot send as ' + sender + '.');
   const expires = Math.max(0, Number(data.expires_in || 3600) - 60);
   session = { refreshToken, authorization, accountId: String(entry.accountId), expires: Date.now() + expires * 1000 };
