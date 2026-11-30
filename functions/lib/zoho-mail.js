@@ -18,8 +18,11 @@ async function authorize(env) {
     }),
     signal: AbortSignal.timeout(8000)
   });
-  const data = await response.json();
-  if (!response.ok || typeof data.access_token !== 'string') throw new Error('Zoho rejected the mailbox authorization.');
+  const data = await response.json().catch(() => null);
+  if (!response.ok || typeof data?.access_token !== 'string') {
+    const code = ['invalid_client', 'invalid_client_secret', 'invalid_grant', 'invalid_code', 'invalid_scope'].includes(data?.error) ? ' (' + data.error + ')' : '';
+    throw new Error('Zoho rejected the mailbox authorization' + code + '.');
+  }
   const authorization = 'Zoho-oauthtoken ' + data.access_token;
   const accounts = await fetch(mailUrl, {
     headers: { Authorization: authorization }, signal: AbortSignal.timeout(8000)
@@ -45,6 +48,6 @@ export async function sendZohoMail(env, { to, subject, text }) {
   });
   const result = await response.json().catch(() => null);
   if (response.status === 401) session = undefined;
-  if (!response.ok || Number(result?.status?.code) !== 200) throw new Error('Zoho did not accept the email.');
+  if (!response.ok || Number(result?.status?.code) !== 200) throw new Error('Zoho did not accept the email (HTTP ' + response.status + ').');
   return response;
 }

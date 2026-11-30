@@ -152,14 +152,20 @@
   const message = document.getElementById('admin-message');
   const stages = ['Booking received', 'Driver assigned', 'Collected', 'Out for delivery', 'Delivered'];
   async function adminRequest(body) {
-    const response = await fetch('/api/tracking-admin', {
-      method: 'POST', referrerPolicy: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    const data = await response.json();
+    let response;
+    try {
+      response = await fetch('/api/tracking-admin', {
+        method: 'POST', referrerPolicy: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+    } catch {
+      throw new Error('Could not reach Dispatch. Check your connection and try again.');
+    }
     if (response.status === 401) showSignIn(false);
-    if (!response.ok) throw new Error(data.error);
+    const data = await response.json().catch(() => null);
+    if (!data) throw new Error('Dispatch returned an unexpected response (HTTP ' + response.status + ').');
+    if (!response.ok) throw new Error(data.error || 'Dispatch request failed (HTTP ' + response.status + ').');
     return data;
   }
   const search = document.getElementById('dispatch-search');
