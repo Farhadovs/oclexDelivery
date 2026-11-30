@@ -44,8 +44,8 @@ export async function onRequestPost({ request, env }) {
     }
     if (!profile) return reply({ error: 'Ask the owner to assign your driver reference.' }, 403);
     const signed = ['create', 'edit', 'drop'].includes(body.action);
-    const name = clean(body.name, 120);
-    const address = clean(body.address, 400);
+    const name = clean(typeof body.name === 'string' ? body.name.toUpperCase() : body.name, 120);
+    const address = clean(typeof body.address === 'string' ? body.address.toUpperCase() : body.address, 400);
     const signature = body.signature;
     if (signed && (!name || !address || typeof signature !== 'string' || signature.length > 225000 ||
         !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(signature))) {

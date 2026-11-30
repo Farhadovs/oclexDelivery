@@ -1,7 +1,8 @@
+import { saveDeliveryPdf } from './delivery-note-pdf.js';
+
 const screen = document.getElementById('screen');
 const title = document.getElementById('title');
 const message = document.getElementById('message');
-const proof = document.getElementById('print-note');
 
 async function api(path, body) {
   const response = await fetch('/api/' + path, {
@@ -29,7 +30,6 @@ function show(name) {
   title.textContent = name;
   message.textContent = '';
   screen.replaceChildren();
-  proof.replaceChildren();
   window.scrollTo(0, 0);
 }
 
@@ -54,6 +54,23 @@ function field(form, label, options = {}) {
   input.maxLength = options.max || 120;
   if (options.autocomplete) input.autocomplete = options.autocomplete;
   input.required = true;
+  if (options.uppercase) {
+    input.classList.add('uppercase');
+    input.autocapitalize = 'characters';
+    input.spellcheck = false;
+    const uppercase = () => {
+      const value = input.value;
+      const next = value.toUpperCase();
+      if (next === value) return;
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      input.value = next;
+      if (start !== null && end !== null) input.setSelectionRange(value.slice(0, start).toUpperCase().length, value.slice(0, end).toUpperCase().length);
+    };
+    input.addEventListener('input', event => { if (!event.isComposing) uppercase(); });
+    input.addEventListener('compositionend', uppercase);
+    uppercase();
+  }
   wrapper.append(input);
   form.append(wrapper);
   return input;
@@ -105,7 +122,7 @@ async function home(before) {
   history.append(element('h2', 'Saved notes'));
   if (!data.notes.length) history.append(element('p', 'No notes yet.', 'muted'));
   for (const note of data.notes) {
-    history.append(button(ref(note.id) + ' · ' + note.sender + ' · ' + note.job_date +
+    history.append(button(ref(note.id) + ' · ' + note.sender.toUpperCase() + ' · ' + note.job_date +
       (note.finished ? ' · Complete' : ' · In progress'), () => open(note.id), 'full'));
   }
   if (before) history.append(button('Newest notes', () => home(), 'full'));
@@ -154,7 +171,7 @@ function signaturePad(form, allowed) {
     canvas.setAttribute('aria-disabled', String(!allowed()));
     if (!allowed()) clear();
   }
-  form.append(element('p', 'Signature'), canvas, button('Clear signature', clear));
+  form.append(element('p', 'Signature', 'signature-heading'), canvas, button('Clear signature', clear));
   update();
   return { update, read: () => signed ? canvas.toDataURL('image/png') : '' };
 }
@@ -169,8 +186,8 @@ function signing(action, note, count = 0) {
   show(drop ? stopTitle(count, count + 1, false) : action === 'edit' ? 'Edit collection' : 'Collection');
   const form = element('form', '', 'card');
   form.append(element('p', [note.id && ref(note.id), note.job_date, 'Driver ref ' + note.driver_ref].filter(Boolean).join(' · '), 'muted'));
-  const name = field(form, drop ? 'Receiver name' : 'Sender name', { value: action === 'edit' ? note.sender : '' });
-  const address = field(form, drop ? 'Delivery address' : 'Collection address', { multiline: true, max: 400, value: action === 'edit' ? note.address : '' });
+  const name = field(form, drop ? 'Receiver name' : 'Sender name', { uppercase: true, value: action === 'edit' ? note.sender : '' });
+  const address = field(form, drop ? 'Delivery address' : 'Collection address', { multiline: true, uppercase: true, max: 400, value: action === 'edit' ? note.address : '' });
   const good = document.createElement('input');
   good.type = 'checkbox';
   if (drop) {
@@ -199,7 +216,7 @@ function signing(action, note, count = 0) {
 
 function proofSection(label, name, address, signature, status) {
   const section = element('section', '', 'proof');
-  section.append(element('h2', label), element('strong', name), element('div', address));
+  section.append(element('h2', label), element('strong', name.toUpperCase()), element('address', address.toUpperCase()));
   if (status) section.append(element('p', status));
   const img = document.createElement('img');
   img.alt = label + ' signature';
@@ -226,13 +243,7 @@ async function open(id) {
       await notes({ action: 'finish', id }); await open(id);
     }));
   } else {
-    proof.append(element('h1', 'OCLEX'), element('strong', 'Same-Day Carrier'), element('p', 'oclex.co.uk · 0161 545 45 40 · courier@oclex.co.uk'),
-      element('h2', 'Proof of delivery · ' + ref(id)), element('p', note.job_date + ' · ' + note.driver_name + ' · Driver ref ' + note.driver_ref),
-      collection.cloneNode(true), ...deliverySections.map(section => section.cloneNode(true)));
-    actions.append(button('Print / Save PDF', async () => {
-      await Promise.all(Array.from(proof.querySelectorAll('img'), image => image.decode()));
-      window.print();
-    }, 'primary'));
+    actions.append(button('Save PDF', () => saveDeliveryPdf(ref(id), note, drops, stopTitle), 'primary'));
   }
   actions.append(button('My delivery notes', () => home()));
   card.append(actions);
