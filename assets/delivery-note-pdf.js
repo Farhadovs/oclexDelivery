@@ -78,7 +78,7 @@ function wrap(ctx, text, max) {
   return lines;
 }
 
-export async function saveDeliveryPdf(reference, note, drops, stopTitle) {
+export async function renderDeliveryPages(reference, note, drops, stopTitle) {
   const logo = await loadImage('/assets/oclex-wordmark.svg');
   const sections = [
     { title: 'Collection', name: note.sender, address: note.address, signature: note.signature },
@@ -164,6 +164,10 @@ export async function saveDeliveryPdf(reference, note, drops, stopTitle) {
     cursor += blockHeight + 20;
   }
   await finishPage();
+  return pages;
+}
+
+export function saveDeliveryPdf(reference, pages) {
   const url = URL.createObjectURL(buildPdf(pages));
   const link = document.createElement('a');
   link.href = url;

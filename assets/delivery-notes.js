@@ -1,4 +1,4 @@
-import { saveDeliveryPdf } from './delivery-note-pdf.js';
+import { renderDeliveryPages, saveDeliveryPdf } from './delivery-note-pdf.js';
 
 const screen = document.getElementById('screen');
 const title = document.getElementById('title');
@@ -243,7 +243,48 @@ async function open(id) {
       await notes({ action: 'finish', id }); await open(id);
     }));
   } else {
-    actions.append(button('Save PDF', () => saveDeliveryPdf(ref(id), note, drops, stopTitle), 'primary'));
+    const reference = ref(id);
+    function imageDownloads(files) {
+      if (actions.querySelector('[data-image-download]')) return;
+      for (const file of files) {
+        const link = element('a', 'Download ' + file.name);
+        link.dataset.imageDownload = '';
+        link.href = URL.createObjectURL(file);
+        link.download = file.name;
+        setTimeout(() => URL.revokeObjectURL(link.href), 600000);
+        actions.append(link);
+      }
+      message.textContent = 'Download the images from the links below.';
+    }
+
+    let pages;
+    let files;
+    const pdfButton = button('Save PDF', () => saveDeliveryPdf(reference, pages), 'primary');
+    const photosButton = button('Preparing images…', async () => {
+      const share = { files };
+      if (!navigator.canShare?.(share) || !navigator.share) {
+        imageDownloads(files);
+        return;
+      }
+      try {
+        await navigator.share(share);
+      } catch (error) {
+        if (error.name !== 'AbortError') imageDownloads(files);
+      }
+    });
+    pdfButton.disabled = photosButton.disabled = true;
+    actions.append(pdfButton, photosButton);
+    renderDeliveryPages(reference, note, drops, stopTitle).then(rendered => {
+      pages = rendered;
+      files = pages.map((bytes, index) => new File([bytes],
+        reference + (pages.length > 1 ? '-page-' + (index + 1) : '') + '.jpg', { type: 'image/jpeg' }));
+      photosButton.textContent = 'Save to Photos';
+      pdfButton.disabled = photosButton.disabled = false;
+    }).catch(() => {
+      if (!actions.isConnected) return;
+      message.textContent = 'Could not prepare the delivery note. Reopen it to try again.';
+      photosButton.textContent = 'Save to Photos';
+    });
   }
   actions.append(button('My delivery notes', () => home()));
   card.append(actions);
