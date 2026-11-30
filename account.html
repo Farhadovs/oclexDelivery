@@ -24,8 +24,9 @@
     h2 { font-size: 1.45rem; line-height: 1.25; }
     p { margin-top: .8rem; color: #454b56; max-width: 62ch; }
   </style>
+  <link rel="stylesheet" href="/assets/site-polish.css">
 </head>
-<body>
+<body class="site-page">
   <!-- TOP CONTACT BAR -->
   <div class="bg-zinc-950 text-white text-xs border-b border-zinc-800">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
@@ -90,10 +91,13 @@
       <p>Save the addresses you use regularly and select them when you get a quote.</p>
       <p id="account-message" role="status" aria-live="polite"></p>
       <div id="account-content" class="mt-6"></div>
-      <p><a href="/#quote">Continue to the quote form</a></p>
+      <div class="page-support max-w-md">
+        <p class="text-sm">Booking as a guest?</p>
+        <a class="secondary-action" href="/#quote">Get a quote</a>
+      </div>
     </section>
   </main>
-  <script src="/assets/customer-account.js?v=reset-feedback" defer></script>
+  <script src="/assets/customer-account.js?v=account-layout" defer></script>
   <!-- FOOTER -->
   <footer id="contact" class="bg-zinc-950 text-zinc-400 py-10 text-sm">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">

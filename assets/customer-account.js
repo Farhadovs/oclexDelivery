@@ -54,7 +54,7 @@ function onSubmit(form, label, action) {
   });
 }
 
-function signIn(signup = false, preferredEmail = "") {
+function signIn(signup = false, preferredEmail = "", showResend = false) {
   content.replaceChildren();
   const form = node('form', '', 'max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7');
   form.append(node('h2', signup ? 'Create your account' : 'Sign in', '!font-bold'));
@@ -65,15 +65,16 @@ function signIn(signup = false, preferredEmail = "") {
     const result = await account({ action: signup ? 'signup' : 'login', email: email.value, password: password.value });
     if (result.verificationRequired) {
       const address = email.value;
-      signIn(false, address);
+      signIn(false, address, true);
       message.textContent = result.emailSent ? 'Check your email for the verification link.' :
         'Verify your email first. Use Resend verification if you need a new link.';
     } else await load();
   });
-  form.append(control(signup ? 'I already have an account' : 'Create an account', () => signIn(!signup)));
+  const actions = node('div', '', 'account-actions');
+  actions.append(control(signup ? 'I already have an account' : 'Create an account', () => signIn(!signup, email.value)));
   if (!signup) {
-    form.append(control('Forgot password?', () => forgotPassword(email.value)));
-    form.append(control('Resend verification', async () => {
+    actions.append(control('Forgot password?', () => forgotPassword(email.value)));
+    if (showResend) actions.append(control('Resend verification', async () => {
       if (!form.reportValidity()) return;
       const result = await account({ action: 'resend', email: email.value, password: password.value });
       password.value = '';
@@ -81,6 +82,7 @@ function signIn(signup = false, preferredEmail = "") {
         'Your email is already verified. You can sign in.';
     }));
   }
+  form.append(actions);
   content.append(form);
 }
 
@@ -102,7 +104,7 @@ function forgotPassword(preferredEmail) {
       feedback.textContent = error.message;
     }
   });
-  form.append(feedback, node('p', 'If you haven’t verified your email, go back to sign in and choose Resend verification.', 'text-sm'));
+  form.append(feedback, node('p', 'If you haven’t verified your email, sign in first to request a new verification link.', 'text-sm'));
   form.append(control('Back to sign in', () => signIn(false, email.value)));
   content.append(form);
 }
@@ -173,7 +175,7 @@ async function load() {
   state = await account({ action: 'state' });
   if (state.customer) addressBook();
   else {
-    signIn(false, state.email || '');
+    signIn(false, state.email || '', state.verificationRequired);
     if (state.verificationRequired) message.textContent = 'Verify your email to use your saved addresses. Enter your password and choose Resend verification if needed.';
   }
 }

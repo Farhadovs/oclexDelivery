@@ -24,8 +24,9 @@
     h2 { font-size: 1.45rem; line-height: 1.25; }
     p { margin-top: .8rem; color: #454b56; max-width: 62ch; }
   </style>
+  <link rel="stylesheet" href="/assets/site-polish.css">
 </head>
-<body>
+<body class="site-page">
   <!-- TOP CONTACT BAR -->
   <div class="bg-zinc-950 text-white text-xs border-b border-zinc-800">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2">
@@ -85,7 +86,7 @@
     </div>
   </header>
   <main class="bg-zinc-50 pb-12">
-    <div class="bg-[#102445] px-5 pb-16 pt-10 text-white sm:pb-20 sm:pt-14">
+    <div class="tracking-hero bg-[#102445] px-5 pb-16 pt-10 text-white sm:pb-20 sm:pt-14">
       <div class="wrap">
         <h1 class="!font-extrabold">Track a delivery</h1>
         <p class="!text-blue-100">Check your parcel’s progress and estimated delivery window.</p>
@@ -123,7 +124,10 @@
         <ol id="tracking-stages" class="mt-5 space-y-2"></ol>
         <p id="tracking-updated" class="text-xs"></p>
       </section>
-      <p class="text-sm">Need help finding your booking? <a href="/contact">Contact dispatch</a>.</p>
+      <div class="page-support">
+        <p class="text-sm">Need help finding your booking?</p>
+        <a class="secondary-action" href="/contact">Contact dispatch</a>
+      </div>
     </section>
   </main>
   <script>
