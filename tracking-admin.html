@@ -515,7 +515,8 @@
     button.disabled = true;
     message.textContent = 'Sending test email…';
     try {
-      await adminRequest({ action: 'test-email' });
+      const result = await adminRequest({ action: 'test-email' });
+      if (!result.sent) throw new Error(result.error || 'Zoho did not confirm the test email.');
       message.textContent = 'Zoho accepted the test email to courier@oclex.co.uk. Check your inbox.';
     } catch (error) { message.textContent = error.message; }
     finally { button.disabled = false; }

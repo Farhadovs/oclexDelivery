@@ -17,14 +17,15 @@ export async function onRequestPost({ request, env }) {
   try {
     if (body?.action === 'test-email') {
       if (session.role !== 'owner') return reply({ error: 'Owner access required.' }, 403);
-      if (!zohoConfigured(env)) return reply({ error: 'Zoho Mail credentials are not configured.' }, 503);
+      if (!zohoConfigured(env)) return reply({ sent: false, error: 'Zoho Mail credentials are not configured.' });
       try {
         await sendZohoMail(env, { to: 'courier@oclex.co.uk', subject: 'OCLEX email connection test',
           text: 'Your website can now send dispatch alerts through Zoho Mail.' });
         return reply({ sent: true });
       } catch (error) {
-        return reply({ error: error.message.startsWith('Zoho ') || error.message.startsWith('The authorized Zoho')
-          ? error.message : 'Could not connect to Zoho Mail.' }, 424);
+        return reply({ sent: false, error: typeof error?.message === 'string' &&
+          (error.message.startsWith('Zoho ') || error.message.startsWith('The authorized Zoho'))
+          ? error.message : 'Could not connect to Zoho Mail.' });
       }
     }
     if (body?.action === 'list') {
