@@ -1,0 +1,242 @@
+const screen = document.getElementById('screen');
+const title = document.getElementById('title');
+const message = document.getElementById('message');
+const proof = document.getElementById('print-note');
+
+async function api(path, body) {
+  const response = await fetch('/api/' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    if (response.status === 401 && path === 'delivery-notes') signIn();
+    throw new Error(data.error || 'Request failed.');
+  }
+  return data;
+}
+const notes = body => api('delivery-notes', body);
+const auth = body => api('dispatch-auth', body);
+const ref = id => 'POD-' + String(id).padStart(4, '0');
+
+function element(tag, text = '', className = '') {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  node.className = className;
+  return node;
+}
+
+function show(name) {
+  title.textContent = name;
+  message.textContent = '';
+  screen.replaceChildren();
+  proof.replaceChildren();
+  window.scrollTo(0, 0);
+}
+
+function button(label, run, className = '') {
+  const control = element('button', label, className);
+  control.type = 'button';
+  control.addEventListener('click', async () => {
+    control.disabled = true;
+    message.textContent = '';
+    try { await run(); }
+    catch (error) { message.textContent = error.message; }
+    finally { control.disabled = false; }
+  });
+  return control;
+}
+
+function field(form, label, options = {}) {
+  const wrapper = element('label', label);
+  const input = document.createElement(options.multiline ? 'textarea' : 'input');
+  if (!options.multiline) input.type = options.type || 'text';
+  input.value = options.value || '';
+  input.maxLength = options.max || 120;
+  if (options.autocomplete) input.autocomplete = options.autocomplete;
+  input.required = true;
+  wrapper.append(input);
+  form.append(wrapper);
+  return input;
+}
+
+function submit(form, label, action) {
+  const save = element('button', label, 'primary full');
+  save.type = 'submit';
+  form.append(save);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (save.disabled) return;
+    save.disabled = true;
+    message.textContent = '';
+    try { await action(); }
+    catch (error) { message.textContent = error.message; }
+    finally { save.disabled = false; }
+  });
+}
+
+function signIn() {
+  show('Driver sign-in');
+  const form = element('form', '', 'card');
+  const username = field(form, 'Username', { autocomplete: 'username', max: 32 });
+  const password = field(form, 'Password', { type: 'password', autocomplete: 'current-password', max: 128 });
+  submit(form, 'Sign in', async () => {
+    await auth({ action: 'login', username: username.value, password: password.value });
+    await home();
+  });
+  screen.append(form);
+}
+
+async function home(before) {
+  const data = await notes({ action: 'list', before });
+  show('Delivery notes');
+  const panel = element('section', '', 'card');
+  panel.append(element('h2', data.user), element('p', data.date + (data.reference ? ' · Driver ref ' + data.reference : '')));
+  if (data.reference) panel.append(button('New collection', () => signing('create', { driver_ref: data.reference, job_date: data.date }), 'primary full'));
+  else panel.append(element('p', 'A driver reference needs to be assigned before you can start a note.', 'muted'));
+  if (data.owner) {
+    const link = element('a', 'Open Dispatch');
+    link.href = '/tracking-admin';
+    panel.append(element('p'));
+    panel.lastChild.append(link);
+  }
+  panel.append(button('Sign out', async () => { await auth({ action: 'logout' }); signIn(); }));
+  screen.append(panel);
+  const history = element('section', '', 'card');
+  history.append(element('h2', 'Saved notes'));
+  if (!data.notes.length) history.append(element('p', 'No notes yet.', 'muted'));
+  for (const note of data.notes) {
+    history.append(button(ref(note.id) + ' · ' + note.sender + ' · ' + note.job_date +
+      (note.finished ? ' · Complete' : ' · In progress'), () => open(note.id), 'full'));
+  }
+  if (before) history.append(button('Newest notes', () => home(), 'full'));
+  if (data.next) history.append(button('Older notes', () => home(data.next), 'full'));
+  screen.append(history);
+}
+
+function signaturePad(form, allowed) {
+  const canvas = element('canvas');
+  canvas.width = 600;
+  canvas.height = 220;
+  canvas.setAttribute('aria-label', 'Draw signature here');
+  const ctx = canvas.getContext('2d');
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#14223a';
+  let signed = false;
+  let pointer = null;
+  function point(event) {
+    const rect = canvas.getBoundingClientRect();
+    return [(event.clientX - rect.left) * canvas.width / rect.width, (event.clientY - rect.top) * canvas.height / rect.height];
+  }
+  canvas.addEventListener('pointerdown', event => {
+    if (!allowed() || pointer !== null) return;
+    pointer = event.pointerId;
+    canvas.setPointerCapture(pointer);
+    ctx.beginPath();
+    ctx.moveTo(...point(event));
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (pointer !== event.pointerId || !allowed()) return;
+    ctx.lineTo(...point(event));
+    ctx.stroke();
+    signed = true;
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(type, event => { if (pointer === event.pointerId) pointer = null; });
+  }
+  function clear() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    signed = false;
+    pointer = null;
+  }
+  function update() {
+    canvas.setAttribute('aria-disabled', String(!allowed()));
+    if (!allowed()) clear();
+  }
+  form.append(element('p', 'Signature'), canvas, button('Clear signature', clear));
+  update();
+  return { update, read: () => signed ? canvas.toDataURL('image/png') : '' };
+}
+
+function stopTitle(index, total, finished) {
+  if (total === 1) return 'Delivery';
+  return 'Delivery ' + (index + 1) + (finished && index === total - 1 ? ' (Final)' : '');
+}
+
+function signing(action, note, count = 0) {
+  const drop = action === 'drop';
+  show(drop ? stopTitle(count, count + 1, false) : action === 'edit' ? 'Edit collection' : 'Collection');
+  const form = element('form', '', 'card');
+  form.append(element('p', [note.id && ref(note.id), note.job_date, 'Driver ref ' + note.driver_ref].filter(Boolean).join(' · '), 'muted'));
+  const name = field(form, drop ? 'Receiver name' : 'Sender name', { value: action === 'edit' ? note.sender : '' });
+  const address = field(form, drop ? 'Delivery address' : 'Collection address', { multiline: true, max: 400, value: action === 'edit' ? note.address : '' });
+  const good = document.createElement('input');
+  good.type = 'checkbox';
+  if (drop) {
+    const label = element('label');
+    label.append(good, document.createTextNode(' Goods received in good condition'));
+    form.append(label, element('p', 'Tick this box to unlock the signature.', 'muted'));
+  }
+  const pad = signaturePad(form, () => !drop || good.checked);
+  good.addEventListener('change', pad.update);
+  const requestId = crypto.randomUUID();
+  submit(form, drop ? 'Save delivery' : 'Save collection', async () => {
+    if (drop && !good.checked) throw new Error('Confirm the goods condition before signing.');
+    const signature = pad.read();
+    if (!signature) throw new Error('Capture a signature before saving.');
+    const response = await notes({ action, id: note.id, name: name.value, address: address.value, signature, good: good.checked, requestId });
+    const id = response.id || note.id;
+    try { await open(id); }
+    catch (error) {
+      show(ref(id) + ' saved');
+      message.textContent = error.message;
+      screen.append(button('Reopen note', () => open(id), 'primary'), button('My delivery notes', () => home()));
+    }
+  });
+  screen.append(form, button('Back', () => note.id ? open(note.id) : home()));
+}
+
+function proofSection(label, name, address, signature, status) {
+  const section = element('section', '', 'proof');
+  section.append(element('h2', label), element('strong', name), element('div', address));
+  if (status) section.append(element('p', status));
+  const img = document.createElement('img');
+  img.alt = label + ' signature';
+  img.src = signature;
+  section.append(img);
+  return section;
+}
+
+async function open(id) {
+  const { note, drops } = await notes({ action: 'open', id });
+  show(ref(note.id));
+  const card = element('section', '', 'card');
+  card.append(element('p', note.job_date + ' · Driver ref ' + note.driver_ref + ' · ' + (note.finished ? 'Complete' : 'In progress'), 'muted'));
+  const collection = proofSection('Collection', note.sender, note.address, note.signature);
+  card.append(collection);
+  const deliverySections = drops.map((drop, i) => proofSection(stopTitle(i, drops.length, note.finished), drop.receiver, drop.address, drop.signature, 'Goods received in good condition'));
+  card.append(...deliverySections);
+  const actions = element('div', '', 'actions');
+  if (!note.finished) {
+    actions.append(button(drops.length ? 'Add delivery' : 'Record delivery', () => signing('drop', note, drops.length), 'primary'));
+    actions.append(button('Edit collection', () => signing('edit', note)));
+    if (drops.length) actions.append(button('Complete note', async () => {
+      if (!confirm('Complete this note with the saved delivery signatures?')) return;
+      await notes({ action: 'finish', id }); await open(id);
+    }));
+  } else {
+    proof.append(element('h1', 'OCLEX'), element('strong', 'Same-Day Carrier'), element('p', 'oclex.co.uk · 0161 545 45 40 · courier@oclex.co.uk'),
+      element('h2', 'Proof of delivery · ' + ref(id)), element('p', note.job_date + ' · ' + note.driver_name + ' · Driver ref ' + note.driver_ref),
+      collection.cloneNode(true), ...deliverySections.map(section => section.cloneNode(true)));
+    actions.append(button('Print / Save PDF', async () => {
+      await Promise.all(Array.from(proof.querySelectorAll('img'), image => image.decode()));
+      window.print();
+    }, 'primary'));
+  }
+  actions.append(button('My delivery notes', () => home()));
+  card.append(actions);
+  screen.append(card);
+}
+
+auth({ action: 'state' }).then(({ user }) => user ? home() : signIn()).catch(error => { message.textContent = error.message; });

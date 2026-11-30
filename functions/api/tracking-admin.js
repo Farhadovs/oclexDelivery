@@ -5,7 +5,9 @@ export async function onRequestPost({ request, env }) {
   if (!env.TRACKING_DB) return reply({ error: 'Tracking admin is unavailable.' }, 503);
   if (!sameOrigin(request)) return reply({ error: 'Invalid request origin.' }, 403);
   try {
-    if (!await currentSession(request, env.TRACKING_DB)) return reply({ error: 'Please sign in.' }, 401);
+    const session = await currentSession(request, env.TRACKING_DB);
+    if (!session) return reply({ error: 'Please sign in.' }, 401);
+    if (session.role === 'driver') return reply({ error: 'Dispatch staff access required.' }, 403);
   } catch {
     return reply({ error: 'Dispatch sign-in is unavailable.' }, 503);
   }

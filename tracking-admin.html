@@ -106,6 +106,7 @@
     <div id="dispatch-session" class="hidden mt-5 gap-3 rounded-xl border bg-white p-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <strong id="dispatch-user"></strong>
+        <a href="/delivery-notes">Delivery notes</a>
         <div class="flex gap-4">
           <button type="button" id="refresh-jobs" class="underline">Refresh bookings</button>
           <button type="button" id="dispatch-logout" class="underline">Sign out</button>
@@ -119,7 +120,8 @@
           <label>Name<input name="name" required maxlength="80" class="block rounded-lg border p-2"></label>
           <label>Username<input name="username" required maxlength="32" autocomplete="off" class="block rounded-lg border p-2"></label>
           <label>Password<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" class="block rounded-lg border p-2"></label>
-          <button class="button">Create staff account</button>
+          <label>Access<select name="role" class="block rounded-lg border p-2"><option value="staff">Dispatch staff</option><option value="driver">Driver only</option></select></label>
+          <button class="button">Create account</button>
         </form>
       </details>
     </div>
@@ -423,7 +425,27 @@
       info.textContent = member.name + ' (' + member.username + ') · ' + (member.online ? 'Active' : 'Offline') +
         ' · Last sign-in ' + formatActivity(member.last_login) + ' · Last sign-out ' + formatActivity(member.last_logout);
       row.append(info);
-      if (currentUser.role === 'owner' && member.role === 'staff') {
+      if (currentUser.role === 'owner') {
+        const assign = document.createElement('button');
+        assign.type = 'button';
+        assign.className = 'underline';
+        assign.textContent = 'Set driver reference';
+        assign.addEventListener('click', async () => {
+          const reference = prompt('CX or OCLEX driver reference for ' + member.name);
+          if (!reference?.trim()) return;
+          try {
+            const response = await fetch('/api/delivery-notes', {
+              method: 'POST', referrerPolicy: 'same-origin', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'assign', username: member.username, reference })
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error);
+            message.textContent = 'Driver reference saved for ' + member.name + '.';
+          } catch (error) { message.textContent = error.message; }
+        });
+        row.append(assign);
+      }
+      if (currentUser.role === 'owner' && member.role !== 'owner') {
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'text-red-700 underline';
@@ -440,6 +462,7 @@
   }
 
   async function showDashboard(user) {
+    if (user.role === 'driver') { window.location.replace('/delivery-notes'); return; }
     currentUser = user;
     adminForm.reset();
     adminForm.classList.add('hidden');

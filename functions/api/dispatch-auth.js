@@ -29,16 +29,21 @@ export async function onRequestPost({ request, env }) {
     }
     if (action === 'staff') {
       if (!session) return reply({ error: 'Please sign in.' }, 401);
+      if (session.role === 'driver') return reply({ error: 'Dispatch staff access required.' }, 403);
       const { results } = await db.prepare('SELECT u.username, u.name, u.role, u.last_login, u.last_logout, EXISTS (SELECT 1 FROM dispatch_sessions s WHERE s.username = u.username AND s.expires > ? AND s.seen > ?) AS online FROM dispatch_users u ORDER BY u.name')
         .bind(Date.now(), Date.now() - 180000).all();
       return reply({ staff: results });
     }
     if (action === 'remove') {
       if (session?.role !== 'owner') return reply({ error: 'Owner access required.' }, 403);
-      await db.batch([
-        db.prepare("DELETE FROM dispatch_sessions WHERE username IN (SELECT username FROM dispatch_users WHERE username = ? AND role = 'staff')").bind(String(body.username || '')),
-        db.prepare("DELETE FROM dispatch_users WHERE username = ? AND role = 'staff'").bind(String(body.username || ''))
-      ]);
+      const username = String(body.username || '');
+      const profiles = await db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pod_drivers'").first();
+      const statements = [
+        db.prepare("DELETE FROM dispatch_sessions WHERE username IN (SELECT username FROM dispatch_users WHERE username = ? AND role <> 'owner')").bind(username)
+      ];
+      if (profiles) statements.push(db.prepare("DELETE FROM pod_drivers WHERE username IN (SELECT username FROM dispatch_users WHERE username = ? AND role <> 'owner')").bind(username));
+      statements.push(db.prepare("DELETE FROM dispatch_users WHERE username = ? AND role <> 'owner'").bind(username));
+      await db.batch(statements);
       return reply({ removed: true });
     }
 
@@ -74,10 +79,10 @@ export async function onRequestPost({ request, env }) {
     }
     const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
     if (!name) return reply({ error: 'Enter a display name.' }, 400);
-    const user = { username, name, role: action === 'setup' ? 'owner' : 'staff' };
+    const user = { username, name, role: action === 'setup' ? 'owner' : body.role === 'driver' ? 'driver' : 'staff' };
     const salt = randomSecret();
     const hash = await passwordHash(password, salt);
-    const insert = await db.prepare("INSERT OR IGNORE INTO dispatch_users (username, name, password_hash, salt, role) SELECT ?, ?, ?, ?, ? WHERE ? = 'staff' OR NOT EXISTS (SELECT 1 FROM dispatch_users WHERE role = 'owner')")
+    const insert = await db.prepare("INSERT OR IGNORE INTO dispatch_users (username, name, password_hash, salt, role) SELECT ?, ?, ?, ?, ? WHERE ? <> 'owner' OR NOT EXISTS (SELECT 1 FROM dispatch_users WHERE role = 'owner')")
       .bind(username, name, hash, salt, user.role, user.role).run();
     if (insert.meta.changes !== 1) return reply({ error: 'This account already exists or setup has finished.' }, 409);
     if (action === 'setup') return withCookie({ user }, await startSession(db, user));
