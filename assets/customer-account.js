@@ -89,10 +89,20 @@ function forgotPassword(preferredEmail) {
   const form = node('form', '', 'max-w-md space-y-4 rounded-2xl border bg-white p-5');
   form.append(node('h2', 'Reset your password', '!font-bold'));
   const email = field(form, 'Email address', 'email', { type: 'email', maxLength: 254, autocomplete: 'email', value: preferredEmail });
+  const feedback = node('p', '', 'rounded-lg border border-blue-100 bg-blue-50 p-3 text-sm');
+  feedback.hidden = true;
+  feedback.setAttribute('role', 'status');
   onSubmit(form, 'Send reset link', async () => {
-    await account({ action: 'forgot', email: email.value });
-    message.textContent = 'If that email belongs to a verified account, you’ll receive a password reset link.';
+    feedback.hidden = false;
+    feedback.textContent = 'Requesting a reset link…';
+    try {
+      await account({ action: 'forgot', email: email.value });
+      feedback.textContent = 'Request received. If your account is verified, check your inbox and junk folder for the reset link.';
+    } catch (error) {
+      feedback.textContent = error.message;
+    }
   });
+  form.append(feedback, node('p', 'If you haven’t verified your email, go back to sign in and choose Resend verification.', 'text-sm'));
   form.append(control('Back to sign in', () => signIn(false, email.value)));
   content.append(form);
 }
