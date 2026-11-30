@@ -180,10 +180,50 @@
   let searchTimer;
   stages.forEach((stage, index) => filter.add(new Option(stage, index)));
 
+  function stopChecklist(delivery, progress) {
+    const section = document.createElement('section');
+    section.className = 'mb-5 rounded-xl border border-blue-100 bg-blue-50 p-4';
+    const heading = document.createElement('h3');
+    heading.className = 'font-bold';
+    heading.textContent = 'Route progress · ' + progress.completed + ' of ' + progress.steps.length + ' complete';
+    section.append(heading);
+    const steps = document.createElement('ol');
+    steps.className = 'mt-3 space-y-2';
+    progress.steps.forEach((stop, index) => {
+      const item = document.createElement('li');
+      const state = index < progress.completed ? 'Complete' : index === progress.completed ? 'Next' : 'Pending';
+      item.textContent = stop.label + ' · ' + state + (stop.address ? ' — ' + stop.address : '');
+      if (index === progress.completed) item.className = 'font-semibold';
+      steps.append(item);
+    });
+    section.append(steps);
+    const next = progress.steps[progress.completed];
+    if (next) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button mt-3';
+      button.textContent = 'Complete ' + next.label.toLowerCase();
+      button.addEventListener('click', async () => {
+        if (!confirm('Mark ' + next.label.toLowerCase() + ' complete?')) return;
+        button.disabled = true;
+        try {
+          await adminRequest({ action: 'complete-stop', token: delivery.token, completed: progress.completed });
+          await loadDeliveries(delivery.token);
+          message.textContent = 'Stop marked complete.';
+        } catch (error) {
+          message.textContent = error.message;
+          button.disabled = false;
+        }
+      });
+      section.append(button);
+    }
+    return section;
+  }
+
   async function showDetails(delivery, container) {
     container.textContent = 'Loading booking details…';
     try {
-      const { details } = await adminRequest({ action: 'details', token: delivery.token });
+      const { details, progress } = await adminRequest({ action: 'details', token: delivery.token });
       const fields = document.createElement('dl');
       fields.className = 'grid gap-3 sm:grid-cols-2';
       for (const [label, value] of Object.entries(details)) {
@@ -198,7 +238,7 @@
         field.append(title, description);
         fields.append(field);
       }
-      container.replaceChildren(fields);
+      container.replaceChildren(...(progress ? [stopChecklist(delivery, progress), fields] : [fields]));
     } catch (error) {
       container.textContent = error.message;
     }
@@ -254,7 +294,7 @@
     return form;
   }
 
-  function renderDeliveries(data) {
+  function renderDeliveries(data, reopenToken) {
     list.replaceChildren();
     counts.replaceChildren();
     const total = data.counts.reduce((sum, count) => sum + count, 0);
@@ -351,10 +391,11 @@
         }
       });
       list.append(card);
+      if (delivery.token === reopenToken) card.open = true;
     }
   }
 
-  async function loadDeliveries() {
+  async function loadDeliveries(reopenToken) {
     const version = ++requestVersion;
     const reference = search.value;
     const stage = filter.value === '' ? null : Number(filter.value);
@@ -362,11 +403,11 @@
     if (version !== requestVersion) return;
     if (page > 0 && data.deliveries.length === 0) {
       page = Math.max(0, Math.ceil(data.matching / data.size) - 1);
-      return loadDeliveries();
+      return loadDeliveries(reopenToken);
     }
     deliveries = data.deliveries;
     document.getElementById('dispatch-controls').classList.remove('hidden');
-    renderDeliveries(data);
+    renderDeliveries(data, reopenToken);
   }
   async function refreshDeliveries() {
     try { await loadDeliveries(); }

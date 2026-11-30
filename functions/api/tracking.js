@@ -1,3 +1,4 @@
+import { getStopProgress } from '../lib/stop-progress.js';
 import { legacyReference, privateReference, etaTableExists, recordPaidBooking, reply, statuses } from '../lib/tracking.js';
 
 function phoneDigits(value) {
@@ -54,7 +55,8 @@ async function deliveryStatus(db, token) {
   if (!row) return reply({ error: 'Delivery not found. Check your tracking link or contact dispatch.' }, 404);
   const eta = row.status !== 4 && await etaTableExists(db)
     ? await db.prepare('SELECT starts, ends, updated_at FROM delivery_eta WHERE token = ?').bind(token).first() : null;
-  return reply({ eta: eta ?? null, reference: row.reference, stage: row.status, status: statuses[row.status], updatedAt: row.updated_at });
+  const stops = await getStopProgress(db, token, row.status);
+  return reply({ stops, eta: eta ?? null, reference: row.reference, stage: row.status, status: statuses[row.status], updatedAt: row.updated_at });
 }
 
 export async function onRequestPost({ request, env }) {

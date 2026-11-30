@@ -1,3 +1,4 @@
+import { getStopProgress, completeNextStop } from '../lib/stop-progress.js';
 import { sendZohoMail, zohoConfigured } from '../lib/zoho-mail.js';
 import { currentSession, sameOrigin } from '../lib/dispatch-auth.js';
 import { etaTableExists, reply, statuses } from '../lib/tracking.js';
@@ -67,6 +68,18 @@ export async function onRequestPost({ request, env }) {
       }
       return reply({ saved: true });
     }
+    if (body?.action === 'complete-stop') {
+      if (typeof body.token !== 'string' || !/^[0-9a-f-]{36}$/.test(body.token) ||
+          !Number.isSafeInteger(body.completed) || body.completed < 0) return reply({ error: 'Invalid stop update.' }, 400);
+      const db = env.TRACKING_DB;
+      const job = await db.prepare('SELECT status FROM deliveries WHERE token = ?').bind(body.token).first();
+      if (!job) return reply({ error: 'Booking not found.' }, 404);
+      const progress = await getStopProgress(db, body.token, job.status);
+      if (!await completeNextStop(db, body.token, body.completed, progress)) {
+        return reply({ error: 'Stop progress changed. Refresh the booking before trying again.' }, 409);
+      }
+      return reply({ saved: true });
+    }
     if (body?.action === 'details') {
       if (typeof body.token !== 'string' || !/^[0-9a-f-]{36}$/.test(body.token)) return reply({ error: 'Invalid delivery.' }, 400);
       if (!env.STRIPE_SECRET_KEY) return reply({ error: 'Booking details are temporarily unavailable.' }, 503);
@@ -90,7 +103,13 @@ export async function onRequestPost({ request, env }) {
         itinerary = JSON.parse(route.stops).map((stop, index) =>
           (index + 1) + '. ' + labels[stop.type] + ': ' + stop.address + (stop.notes ? ' · ' + stop.notes : '')).join('\n');
       }
-      return reply({ details: {
+      const job = await env.TRACKING_DB.prepare('SELECT status FROM deliveries WHERE token = ?').bind(body.token).first();
+      const progress = job ? await getStopProgress(env.TRACKING_DB, body.token, job.status, true) : null;
+      if (progress) {
+        progress.steps[0].address = m.pickup_address;
+        progress.steps.at(-1).address = m.dropoff_address;
+      }
+      return reply({ progress, details: {
         'Customer': m.customer_name, 'Collection contact': m.customer_contact,
         'Delivery phone': m.delivery_contact_phone, 'Collection address': m.pickup_address,
         'Extra stops in route order': itinerary, 'Final delivery address': m.dropoff_address, 'Collection time': m.collection_time,
@@ -102,6 +121,13 @@ export async function onRequestPost({ request, env }) {
     if (body?.action !== 'update' || typeof body.token !== 'string' ||
         !Number.isInteger(body.stage) || !statuses[body.stage] ||
         !Number.isInteger(body.previousStage)) return reply({ error: 'Invalid update.' }, 400);
+    if (body.stage === 4 && body.previousStage !== 4 && await getStopProgress(env.TRACKING_DB, body.token, body.previousStage)) {
+      return reply({ error: 'Mark off each stop in route order. Completing the final delivery marks the job Delivered.' }, 409);
+    }
+    if (body.previousStage === 4 && body.stage !== 4) {
+      const progress = await getStopProgress(env.TRACKING_DB, body.token, 4);
+      if (progress) return reply({ error: 'A completed multi-stop booking cannot be reopened here.' }, 409);
+    }
     const result = await env.TRACKING_DB.prepare('UPDATE deliveries SET status = ?, updated_at = ? WHERE token = ? AND status = ?')
       .bind(body.stage, new Date().toISOString(), body.token, body.previousStage).run();
     return result.meta.changes === 1 ? reply({ saved: true }) : reply({ error: 'This delivery changed. Reload the list and try again.' }, 409);
