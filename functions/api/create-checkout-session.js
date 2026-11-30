@@ -1,3 +1,5 @@
+import { drivingMiles, routeAddresses, RouteError } from '../lib/route-mileage.js';
+
 const rates = new Map([
   ['Car', [3500, 164]], ['Small Van', [4500, 164]], ['SWB Van', [5500, 180]],
   ['LWB Van', [7000, 200]], ['Luton Van', [9500, 230]]
@@ -51,17 +53,19 @@ export async function onRequestPost(context) {
 
     const stops = normalizeStops(body.stops ?? []);
     const rate = rates.get(vehicleName);
-    const routeMiles = Number(miles);
-    const amountPence = rate && stops && Number.isSafeInteger(routeMiles) && routeMiles >= 1
-      ? rate[0] + rate[1] * routeMiles + 1000 * stops.length : 0;
-    if (!Number.isSafeInteger(amountPence) || amountPence !== Math.round(Number(totalPrice) * 100)) {
-      return Response.json({ error: 'The route or quote has changed. Refresh and calculate your quote again.' }, { status: 400, headers: jsonHeaders });
+    if (!rate || !stops || ![pickup, dropoff, customerName, customerContact, parcelDetails].every(value => typeof value === 'string' && value.trim())) {
+      return Response.json({ error: 'Missing or invalid booking details.' }, { status: 400, headers: jsonHeaders });
     }
-    if (!pickup || !dropoff || !customerName || !customerContact || !parcelDetails || !amountPence || amountPence < 100) {
-      return new Response(
-        JSON.stringify({ error: 'Missing required booking details or invalid price.' }),
-        { status: 400, headers: jsonHeaders }
-      );
+
+    const routeMiles = env.GOOGLE_ROUTES_API_KEY
+      ? await drivingMiles(request, env, routeAddresses(pickup, stops.map(stop => stop.address), dropoff))
+      : Number(miles);
+    const amountPence = rate[0] + rate[1] * routeMiles + 1000 * stops.length;
+    if (!Number.isSafeInteger(routeMiles) || routeMiles < 1 || !Number.isSafeInteger(amountPence)) {
+      return Response.json({ error: 'Invalid route mileage.' }, { status: 400, headers: jsonHeaders });
+    }
+    if (amountPence !== Math.round(Number(totalPrice) * 100)) {
+      return Response.json({ error: 'The route price has changed. Check the refreshed quote before paying.', routeChanged: true }, { status: 409, headers: jsonHeaders });
     }
 
     const random = crypto.getRandomValues(new Uint8Array(10));
@@ -88,7 +92,7 @@ export async function onRequestPost(context) {
     );
     params.append(
       'line_items[0][price_data][product_data][description]',
-      `Ref: ${ref} | ${urgencyLabel} | ~${miles} mi${stops.length ? ` | ${stops.length} extra stops` : ""} | Parcel: ${parcelDetails.slice(0, 120)}`
+      `Ref: ${ref} | ${urgencyLabel} | ~${routeMiles} mi${stops.length ? ` | ${stops.length} extra stops` : ""} | Parcel: ${parcelDetails.slice(0, 120)}`
     );
     params.append('line_items[0][quantity]', '1');
 
@@ -106,7 +110,7 @@ export async function onRequestPost(context) {
       dropoff_postcode: dropoffPostcode || '',
       dropoff_address: dropoff.slice(0, 250),
       vehicle: vehicleName || '',
-      est_miles: String(miles || ''),
+      est_miles: String(routeMiles),
       urgency: urgencyLabel || '',
       parcel_details: parcelDetails.slice(0, 400),
       notes: (bookingNotes || '').slice(0, 400),
@@ -149,6 +153,7 @@ export async function onRequestPost(context) {
       { status: 200, headers: jsonHeaders }
     );
   } catch (err) {
+    if (err instanceof RouteError) return Response.json({ error: err.message }, { status: err.status, headers: jsonHeaders });
     return new Response(
       JSON.stringify({ error: err.message || 'Server error creating checkout session.' }),
       { status: 500, headers: jsonHeaders }
