@@ -1,11 +1,13 @@
+import { sendZohoMail, zohoConfigured } from '../lib/zoho-mail.js';
 import { currentSession, sameOrigin } from '../lib/dispatch-auth.js';
 import { etaTableExists, reply, statuses } from '../lib/tracking.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env.TRACKING_DB) return reply({ error: 'Tracking admin is unavailable.' }, 503);
   if (!sameOrigin(request)) return reply({ error: 'Invalid request origin.' }, 403);
+  let session;
   try {
-    const session = await currentSession(request, env.TRACKING_DB);
+    session = await currentSession(request, env.TRACKING_DB);
     if (!session) return reply({ error: 'Please sign in.' }, 401);
     if (session.role === 'driver') return reply({ error: 'Dispatch staff access required.' }, 403);
   } catch {
@@ -13,6 +15,18 @@ export async function onRequestPost({ request, env }) {
   }
   const body = await request.json().catch(() => null);
   try {
+    if (body?.action === 'test-email') {
+      if (session.role !== 'owner') return reply({ error: 'Owner access required.' }, 403);
+      if (!zohoConfigured(env)) return reply({ error: 'Zoho Mail credentials are not configured.' }, 503);
+      try {
+        await sendZohoMail(env, { to: 'courier@oclex.co.uk', subject: 'OCLEX email connection test',
+          text: 'Your website can now send dispatch alerts through Zoho Mail.' });
+        return reply({ sent: true });
+      } catch (error) {
+        return reply({ error: error.message.startsWith('Zoho ') || error.message.startsWith('The authorized Zoho')
+          ? error.message : 'Could not connect to Zoho Mail.' }, 502);
+      }
+    }
     if (body?.action === 'list') {
       const reference = typeof body.reference === 'string' ? body.reference.trim().toUpperCase().slice(0, 32) : '';
       const stage = Number.isInteger(body.stage) && statuses[body.stage] ? body.stage : null;

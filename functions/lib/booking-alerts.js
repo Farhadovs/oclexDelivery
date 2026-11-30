@@ -1,3 +1,5 @@
+import { sendZohoMail, zohoConfigured } from './zoho-mail.js';
+
 const dispatchUrl = 'https://oclex.co.uk/tracking-admin';
 
 function shortText(value) {
@@ -28,7 +30,7 @@ async function deliverOnce(db, token, channel, send) {
 }
 
 export async function sendBookingAlerts(env, session, token) {
-  const emailEnabled = Boolean(env.RESEND_API_KEY && env.BOOKING_ALERT_FROM);
+  const emailEnabled = zohoConfigured(env);
   const whatsappEnabled = Boolean(env.WHATSAPP_ACCESS_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID &&
     env.WHATSAPP_BOOKING_TEMPLATE && /^v\d+\.\d+$/.test(env.WHATSAPP_GRAPH_API_VERSION || ''));
   if (!emailEnabled && !whatsappEnabled) return;
@@ -43,20 +45,11 @@ export async function sendBookingAlerts(env, session, token) {
     ? '£' + (session.amount_total / 100).toFixed(2) : 'See Dispatch';
   const alerts = [];
   if (emailEnabled) {
-    alerts.push(deliverOnce(db, token, 'email', () => fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + env.RESEND_API_KEY,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': 'oclex/paid-booking/' + token
-      },
-      body: JSON.stringify({
-        from: env.BOOKING_ALERT_FROM, to: ['courier@oclex.co.uk'],
-        subject: 'Paid OCLEX booking ' + reference,
-        text: ['Booking: ' + reference, 'Vehicle: ' + vehicle, 'Collection time: ' + collection,
-          'Amount paid: ' + amount, '', 'Open Dispatch for the full booking: ' + dispatchUrl].join('\n')
-      }),
-      signal: AbortSignal.timeout(8000)
+    alerts.push(deliverOnce(db, token, 'email', () => sendZohoMail(env, {
+      to: 'courier@oclex.co.uk',
+      subject: 'Paid OCLEX booking ' + reference,
+      text: ['Booking: ' + reference, 'Vehicle: ' + vehicle, 'Collection time: ' + collection,
+        'Amount paid: ' + amount, '', 'Open Dispatch for the full booking: ' + dispatchUrl].join('\n')
     })));
   }
   if (whatsappEnabled) {

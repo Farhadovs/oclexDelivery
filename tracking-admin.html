@@ -108,6 +108,7 @@
         <strong id="dispatch-user"></strong>
         <a href="/delivery-notes">Delivery notes</a>
         <div class="flex gap-4">
+          <button type="button" id="test-email" class="hidden underline">Test booking email</button>
           <button type="button" id="refresh-jobs" class="underline">Refresh bookings</button>
           <button type="button" id="dispatch-logout" class="underline">Sign out</button>
         </div>
@@ -468,6 +469,7 @@
     adminForm.classList.add('hidden');
     sessionPanel.classList.remove('hidden');
     staffForm.classList.toggle('hidden', user.role !== 'owner');
+    document.getElementById('test-email').classList.toggle('hidden', user.role !== 'owner');
     document.getElementById('dispatch-user').textContent = 'Signed in as ' + user.name;
     clearInterval(heartbeat);
     heartbeat = setInterval(async () => {
@@ -502,6 +504,16 @@
     } catch (error) { message.textContent = error.message; }
   });
 
+  document.getElementById('test-email').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    message.textContent = 'Sending test email…';
+    try {
+      await adminRequest({ action: 'test-email' });
+      message.textContent = 'Zoho accepted the test email to courier@oclex.co.uk. Check your inbox.';
+    } catch (error) { message.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
   document.getElementById('refresh-jobs').addEventListener('click', refreshDeliveries);
   document.getElementById('dispatch-logout').addEventListener('click', async () => {
     try {
