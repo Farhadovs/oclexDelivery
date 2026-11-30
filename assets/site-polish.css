@@ -112,3 +112,64 @@
   .site-page .account-actions > *, .site-page .page-support .secondary-action { width: 100%; }
   .site-page .actions { gap: .65rem; }
 }
+
+.site-page .site-desktop-nav { display: none; }
+.site-page .site-mobile-track {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-left: auto;
+  margin-right: .55rem;
+  font-size: .875rem;
+  font-weight: 650;
+  color: var(--oclex-ink);
+}
+.site-page .site-header-book { white-space: nowrap; }
+.site-page .site-mobile-menu { position: relative; margin-left: .5rem; }
+.site-page .site-mobile-menu summary {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid var(--oclex-border);
+  border-radius: .6rem;
+  background: #fff;
+  color: var(--oclex-ink);
+}
+.site-page .site-mobile-menu summary::-webkit-details-marker { display: none; }
+.site-page .site-mobile-menu[open] summary { background: var(--oclex-soft); }
+.site-page .site-mobile-menu nav {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + .65rem);
+  right: 0;
+  width: 13rem;
+  padding: .35rem;
+  background: #fff;
+  border: 1px solid var(--oclex-border);
+  border-radius: .75rem;
+  box-shadow: 0 10px 28px #10244522;
+}
+.site-page .site-mobile-menu nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .55rem .75rem;
+  border-radius: .45rem;
+  color: var(--oclex-ink);
+  font-size: .9rem;
+  font-weight: 650;
+}
+.site-page .site-mobile-menu nav a:hover,
+.site-page .site-mobile-menu nav a[aria-current="page"] { background: var(--oclex-soft); color: var(--oclex-blue); }
+.site-page .site-mobile-menu :is(summary, a):focus-visible { outline: 2px solid var(--oclex-blue); outline-offset: 2px; }
+@media (max-width: 399px) {
+  .site-page header a[aria-label="OCLEX Home"] svg { width: min(33vw, 115px); height: auto; }
+  .site-page .site-header-book { padding-inline: .6rem; }
+}
+@media (min-width: 1024px) {
+  .site-page .site-desktop-nav { display: flex; }
+  .site-page .site-mobile-track, .site-page .site-mobile-menu { display: none; }
+}

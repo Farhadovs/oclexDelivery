@@ -24,7 +24,7 @@
     h2 { font-size: 1.45rem; line-height: 1.25; }
     p { margin-top: .8rem; color: #454b56; max-width: 62ch; }
   </style>
-  <link rel="stylesheet" href="/assets/site-polish.css">
+  <link rel="stylesheet" href="/assets/site-polish.css?v=mobile-nav">
 </head>
 <body class="site-page">
   <!-- TOP CONTACT BAR -->
@@ -70,7 +70,7 @@
         </svg>
       </a>
 
-      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-700">
+      <nav aria-label="Main navigation" class="site-desktop-nav items-center gap-6 text-sm font-medium text-zinc-700">
         <a href="/#quote" class="hover:text-[#0B4FBE] transition">Instant Quote</a>
         <a href="/track" aria-current="page" class="hover:text-[#0B4FBE] transition">Track</a>
         <a href="/guides" class="hover:text-[#0B4FBE] transition">Delivery Guides</a>
@@ -78,11 +78,22 @@
         <a href="/contact" class="hover:text-[#0B4FBE] transition">Contact</a>
         <a href="/account" class="hover:text-[#0B4FBE] transition">Account</a>
       </nav>
-      <a href="/track" aria-current="page" class="ml-auto mr-3 text-sm font-semibold text-zinc-700 md:hidden">Track</a>
+      <a href="/track" aria-current="page" class="site-mobile-track">Track</a>
 
-      <a href="/#quote" class="bg-[#0B4FBE] hover:bg-blue-800 text-white text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-lg transition">
+      <a href="/#quote" class="site-header-book bg-[#0B4FBE] hover:bg-blue-800 text-white text-sm font-semibold px-4 sm:px-5 py-2.5 rounded-lg transition">
         Book Now
       </a>
+      <details class="site-mobile-menu">
+        <summary aria-label="Open navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </summary>
+        <nav aria-label="Mobile navigation">
+          <a href="/guides">Delivery Guides</a>
+          <a href="/about.html">About Us</a>
+          <a href="/contact">Contact</a>
+          <a href="/account">Account</a>
+        </nav>
+      </details>
     </div>
   </header>
   <main class="bg-zinc-50 pb-12">
