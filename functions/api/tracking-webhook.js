@@ -1,3 +1,4 @@
+import { sendBookingAlerts } from '../lib/booking-alerts.js';
 import { recordPaidBooking, reply } from '../lib/tracking.js';
 
 export async function onRequestPost({ request, env }) {
@@ -25,10 +26,11 @@ export async function onRequestPost({ request, env }) {
   try {
     const event = JSON.parse(raw);
     if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) {
-      await recordPaidBooking(env.TRACKING_DB, event.data.object);
+      const token = await recordPaidBooking(env.TRACKING_DB, event.data.object);
+      if (token) await sendBookingAlerts(env, event.data.object, token);
     }
     return reply({ received: true });
   } catch {
-    return reply({ error: 'Could not record booking.' }, 500);
+    return reply({ error: 'Could not process booking event.' }, 500);
   }
 }
