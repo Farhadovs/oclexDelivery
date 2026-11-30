@@ -54,18 +54,71 @@ function onSubmit(form, label, action) {
   });
 }
 
-function signIn(signup = false) {
+function signIn(signup = false, preferredEmail = "") {
   content.replaceChildren();
   const form = node('form', '', 'max-w-md space-y-4 rounded-2xl border border-zinc-200 bg-white p-5 sm:p-7');
   form.append(node('h2', signup ? 'Create your account' : 'Sign in', '!font-bold'));
-  const email = field(form, 'Email address', 'email', { type: 'email', autocomplete: 'username', maxLength: 254 });
+  const email = field(form, 'Email address', 'email', { type: 'email', autocomplete: 'username', maxLength: 254, value: preferredEmail });
   const password = field(form, 'Password', 'password', { type: 'password', autocomplete: signup ? 'new-password' : 'current-password', minLength: 12, maxLength: 128 });
   if (signup) form.append(node('p', 'Use at least 12 characters and save your password in your password manager.', 'text-sm'));
   onSubmit(form, signup ? 'Create account' : 'Sign in', async () => {
-    await account({ action: signup ? 'signup' : 'login', email: email.value, password: password.value });
-    await load();
+    const result = await account({ action: signup ? 'signup' : 'login', email: email.value, password: password.value });
+    if (result.verificationRequired) {
+      const address = email.value;
+      signIn(false, address);
+      message.textContent = result.emailSent ? 'Check your email for the verification link.' :
+        'Verify your email first. Use Resend verification if you need a new link.';
+    } else await load();
   });
   form.append(control(signup ? 'I already have an account' : 'Create an account', () => signIn(!signup)));
+  if (!signup) {
+    form.append(control('Forgot password?', () => forgotPassword(email.value)));
+    form.append(control('Resend verification', async () => {
+      if (!form.reportValidity()) return;
+      const result = await account({ action: 'resend', email: email.value, password: password.value });
+      password.value = '';
+      message.textContent = result.emailSent ? 'Check your email for a new verification link.' :
+        'Your email is already verified. You can sign in.';
+    }));
+  }
+  content.append(form);
+}
+
+function forgotPassword(preferredEmail) {
+  content.replaceChildren();
+  const form = node('form', '', 'max-w-md space-y-4 rounded-2xl border bg-white p-5');
+  form.append(node('h2', 'Reset your password', '!font-bold'));
+  const email = field(form, 'Email address', 'email', { type: 'email', maxLength: 254, autocomplete: 'email', value: preferredEmail });
+  onSubmit(form, 'Send reset link', async () => {
+    await account({ action: 'forgot', email: email.value });
+    message.textContent = 'If that email belongs to a verified account, you’ll receive a password reset link.';
+  });
+  form.append(control('Back to sign in', () => signIn(false, email.value)));
+  content.append(form);
+}
+
+function redeemEmailLink(action, code) {
+  content.replaceChildren();
+  const verify = action === 'verify';
+  const form = node('form', '', 'max-w-md space-y-4 rounded-2xl border bg-white p-5');
+  form.append(node('h2', verify ? 'Verify your email address' : 'Choose a new password', '!font-bold'));
+  const password = field(form, verify ? 'Your account password' : 'New password', 'password', {
+    type: 'password', minLength: 12, maxLength: 128, autocomplete: verify ? 'current-password' : 'new-password'
+  });
+  const confirmPassword = verify ? null : field(form, 'Repeat new password', 'confirm', {
+    type: 'password', minLength: 12, maxLength: 128, autocomplete: 'new-password'
+  });
+  onSubmit(form, verify ? 'Verify email' : 'Save new password', async () => {
+    if (confirmPassword && confirmPassword.value !== password.value) throw new Error('The passwords do not match.');
+    await account({ action, code, password: password.value });
+    history.replaceState(null, '', location.pathname + location.search);
+    message.textContent = verify ? 'Email verified. You can now sign in.' : 'Password updated. Sign in with your new password.';
+    signIn();
+  });
+  form.append(control('Back to sign in', () => {
+    history.replaceState(null, '', location.pathname + location.search);
+    signIn();
+  }));
   content.append(form);
 }
 
@@ -109,7 +162,13 @@ function addressBook(editing) {
 async function load() {
   state = await account({ action: 'state' });
   if (state.customer) addressBook();
-  else signIn();
+  else {
+    signIn(false, state.email || '');
+    if (state.verificationRequired) message.textContent = 'Verify your email to use your saved addresses. Enter your password and choose Resend verification if needed.';
+  }
 }
 
-load().catch(error => { message.textContent = error.message; });
+const emailLink = new URLSearchParams(location.hash.slice(1));
+const purpose = emailLink.has('verify') ? 'verify' : emailLink.has('reset') ? 'reset' : null;
+if (purpose) redeemEmailLink(purpose, emailLink.get(purpose));
+else load().catch(error => { message.textContent = error.message; });
