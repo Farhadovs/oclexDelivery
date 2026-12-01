@@ -26,6 +26,19 @@ function element(tag, text = '', className = '') {
   return node;
 }
 
+function noteMetadata(date, driverReference, prefix = '', status = '') {
+  const row = element('p', '', 'note-meta');
+  if (prefix) row.append(element('span', prefix, 'muted'));
+  row.append(element('strong', date));
+  if (driverReference) {
+    const driver = element('span', 'Driver ref ');
+    driver.append(element('strong', driverReference, 'driver-ref'));
+    row.append(driver);
+  }
+  if (status) row.append(element('span', status, 'muted'));
+  return row;
+}
+
 function show(name) {
   title.textContent = name;
   message.textContent = '';
@@ -107,7 +120,7 @@ async function home(before) {
   const data = await notes({ action: 'list', before });
   show('Delivery notes');
   const panel = element('section', '', 'card');
-  panel.append(element('h2', data.user), element('p', data.date + (data.reference ? ' · Driver ref ' + data.reference : '')));
+  panel.append(element('h2', data.user), noteMetadata(data.date, data.reference));
   if (data.reference) panel.append(button('New collection', () => signing('create', { driver_ref: data.reference, job_date: data.date }), 'primary full'));
   else panel.append(element('p', 'A driver reference needs to be assigned before you can start a note.', 'muted'));
   if (data.owner) {
@@ -185,7 +198,7 @@ function signing(action, note, count = 0) {
   const drop = action === 'drop';
   show(drop ? stopTitle(count, count + 1, false) : action === 'edit' ? 'Edit collection' : 'Collection');
   const form = element('form', '', 'card');
-  form.append(element('p', [note.id && ref(note.id), note.job_date, 'Driver ref ' + note.driver_ref].filter(Boolean).join(' · '), 'muted'));
+  form.append(noteMetadata(note.job_date, note.driver_ref, note.id ? ref(note.id) : ''));
   const name = field(form, drop ? 'Receiver name' : 'Sender name', { uppercase: true, value: action === 'edit' ? note.sender : '' });
   const address = field(form, drop ? 'Delivery address' : 'Collection address', { multiline: true, uppercase: true, max: 400, value: action === 'edit' ? note.address : '' });
   const good = document.createElement('input');
@@ -229,7 +242,7 @@ async function open(id) {
   const { note, drops } = await notes({ action: 'open', id });
   show(ref(note.id));
   const card = element('section', '', 'card');
-  card.append(element('p', note.job_date + ' · Driver ref ' + note.driver_ref + ' · ' + (note.finished ? 'Complete' : 'In progress'), 'muted'));
+  card.append(noteMetadata(note.job_date, note.driver_ref, '', note.finished ? 'Complete' : 'In progress'));
   const collection = proofSection('Collection', note.sender, note.address, note.signature);
   card.append(collection);
   const deliverySections = drops.map((drop, i) => proofSection(stopTitle(i, drops.length, note.finished), drop.receiver, drop.address, drop.signature, 'Goods received in good condition'));

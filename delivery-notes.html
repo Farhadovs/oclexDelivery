@@ -21,6 +21,9 @@
   button:disabled { opacity: .55; cursor: default; }
   .full { width: 100%; margin-top: 10px; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .note-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+  .note-meta span { min-width: 0; }
+  .driver-ref { font-size: 1.25rem; overflow-wrap: anywhere; }
   .muted { color: #4c5c73; }
   canvas { display: block; width: 100%; height: 176px; border: 1px dashed #8295b0; border-radius: 8px; background: white; touch-action: none; }
   canvas[aria-disabled=true] { background: #eef1f5; }
@@ -41,7 +44,7 @@
 <script type="module" src="/assets/delivery-notes.js"></script>
 </head>
 <body>
-<header><div class="brand"><a href="/"><img src="/assets/oclex-wordmark.svg" alt="OCLEX"></a><span>Same-Day Carrier</span></div></header>
+<header><div class="brand"><a href="/"><img src="/assets/oclex-wordmark.svg" alt="OCLEX"></a><span>Same-Day Courier</span></div></header>
 <main>
   <h1 id="title">Delivery notes</h1>
   <p id="message" role="status" aria-live="polite"></p>

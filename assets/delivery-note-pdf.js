@@ -106,20 +106,33 @@ export async function renderDeliveryPages(reference, note, drops, stopTitle) {
     ctx.fillStyle = blue;
     ctx.fillRect(0, 0, width, 16);
     ctx.drawImage(logo, margin, 62, 330, 60);
-    text('Same-Day Carrier', margin, 154, 'bold 24px sans-serif');
+    text('Same-Day Courier', margin, 154, 'bold 24px sans-serif');
     text('oclex.co.uk  ·  0161 545 45 40  ·  courier@oclex.co.uk', margin, 193, '22px sans-serif');
     text('Proof of delivery', margin, 266, 'bold 45px sans-serif');
     ctx.textAlign = 'right';
     text(reference, width - margin, 266, 'bold 28px sans-serif', blue);
     ctx.textAlign = 'left';
-    text(note.job_date + '  ·  Driver ref ' + note.driver_ref, margin, 307, '23px sans-serif');
-    for (const [index, line] of wrap(ctx, note.driver_name.replace(/\s+/g, ' '), width - 2 * margin).entries()) {
-      text(line, margin, 340 + index * 28, '23px sans-serif');
+    text(note.job_date, margin, 312, 'bold 25px sans-serif');
+    const labelX = margin + ctx.measureText(note.job_date).width + 28;
+    text('Driver ref', labelX, 312, '23px sans-serif');
+    const referenceX = labelX + ctx.measureText('Driver ref').width + 10;
+    ctx.font = 'bold 34px sans-serif';
+    const referenceLines = wrap(ctx, note.driver_ref, width - margin - referenceX);
+    let y = 312;
+    for (const line of referenceLines) {
+      text(line, referenceX, y, 'bold 34px sans-serif');
+      y += 38;
+    }
+    y = Math.max(y, 350);
+    ctx.font = '23px sans-serif';
+    for (const line of wrap(ctx, note.driver_name, width - 2 * margin)) {
+      text(line, margin, y, '23px sans-serif');
+      y += 28;
     }
     ctx.textAlign = 'right';
     text('Page ' + pageNumber, width - margin, height - 46, '20px sans-serif');
     ctx.textAlign = 'left';
-    cursor = 390;
+    cursor = y + 22;
   }
 
   async function finishPage() {
