@@ -89,7 +89,7 @@ export async function onRequestPost(context) {
     const code = String(body.promoCode || '').trim().toUpperCase();
     if (code) {
       offer = await reserveChristmasOffer(env, code, { pickup, vehicleName, customerContact, amountPence, ref,
-        previousCheckoutId: body.previousCheckoutId });
+        previousCheckoutId: body.previousCheckoutId, previousBookingRef: body.previousBookingRef });
       params.append('expires_at', String(offer.expiresAt));
     }
     const payable = amountPence - (offer?.discount || 0);

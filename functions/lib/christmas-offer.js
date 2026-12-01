@@ -52,14 +52,39 @@ async function checkBookingHistory(key, mobile) {
   throw new OfferError('Could not verify the Christmas offer. Try again or remove the code to continue.', 503);
 }
 
-async function replaceAbandonedCheckout(key, sessionId, mobile, bookingRef) {
+async function findPreviousSession(headers, reservation) {
+  const query = new URLSearchParams({
+    'created[gte]': String(reservation.expires - checkoutLifetime - 60),
+    'created[lte]': String(reservation.expires),
+    limit: '100'
+  });
+  for (let page = 0; page < 3; page++) {
+    const response = await fetch('https://api.stripe.com/v1/checkout/sessions?' + query, {
+      headers, signal: AbortSignal.timeout(8000)
+    });
+    const entries = response.ok ? await response.json() : null;
+    if (!Array.isArray(entries?.data)) return null;
+    const previous = entries.data.find(session => session.metadata?.booking_ref === reservation.booking_ref);
+    if (previous) return previous.id;
+    const cursor = entries.data.at(-1)?.id;
+    if (!entries.has_more || !cursor) return null;
+    query.set('starting_after', cursor);
+  }
+  return null;
+}
+
+async function replaceAbandonedCheckout(key, sessionId, previousBookingRef, mobile, reservation) {
+  const headers = { Authorization: 'Bearer ' + key };
+  // Older versions saved the private booking reference but did not save the Stripe session ID.
+  if (!sessionId && previousBookingRef === reservation.booking_ref) {
+    sessionId = await findPreviousSession(headers, reservation) || sessionId;
+  }
   if (typeof sessionId !== 'string' || !/^cs_(?:live|test)_[A-Za-z0-9]{1,200}$/.test(sessionId)) return false;
   const url = 'https://api.stripe.com/v1/checkout/sessions/' + sessionId;
-  const headers = { Authorization: 'Bearer ' + key };
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
   if (!response.ok) return false;
   const session = await response.json();
-  if (session.metadata?.booking_ref !== bookingRef || session.metadata.promo_code !== 'XMAS10' ||
+  if (session.metadata?.booking_ref !== reservation.booking_ref || session.metadata.promo_code !== 'XMAS10' ||
       mobileNumber(session.metadata.customer_contact) !== mobile || session.payment_status !== 'unpaid') return false;
   if (session.status === 'expired') return true;
   if (session.status !== 'open') return false;
@@ -69,7 +94,7 @@ async function replaceAbandonedCheckout(key, sessionId, mobile, bookingRef) {
   return expired.ok && (await expired.json()).status === 'expired';
 }
 
-export async function reserveChristmasOffer(env, code, { pickup, vehicleName, customerContact, amountPence, ref, previousCheckoutId }) {
+export async function reserveChristmasOffer(env, code, { pickup, vehicleName, customerContact, amountPence, ref, previousCheckoutId, previousBookingRef }) {
   const now = Date.now();
   if (code !== 'XMAS10' || now < offerStart || now >= offerEnd) {
     throw new OfferError('This offer code is unavailable. Remove it to continue.');
@@ -92,9 +117,9 @@ export async function reserveChristmasOffer(env, code, { pickup, vehicleName, cu
   await db.prepare('CREATE TABLE IF NOT EXISTS christmas_checkout (customer TEXT PRIMARY KEY, booking_ref TEXT NOT NULL, expires INTEGER NOT NULL)').run();
   let record = await db.prepare('INSERT INTO christmas_checkout (customer, booking_ref, expires) VALUES (?, ?, ?) ON CONFLICT(customer) DO UPDATE SET booking_ref = excluded.booking_ref, expires = excluded.expires WHERE christmas_checkout.expires < ? RETURNING booking_ref')
     .bind(customer, ref, expiresAt, Math.floor(now / 1000) - 90).first();
-  if (!record && previousCheckoutId) {
-    const existing = await db.prepare('SELECT booking_ref FROM christmas_checkout WHERE customer = ?').bind(customer).first();
-    if (existing && await replaceAbandonedCheckout(env.STRIPE_SECRET_KEY, previousCheckoutId, mobile, existing.booking_ref)) {
+  if (!record && (previousCheckoutId || /^OCX-[A-F0-9]{20}$/.test(previousBookingRef))) {
+    const existing = await db.prepare('SELECT booking_ref, expires FROM christmas_checkout WHERE customer = ?').bind(customer).first();
+    if (existing && await replaceAbandonedCheckout(env.STRIPE_SECRET_KEY, previousCheckoutId, previousBookingRef, mobile, existing)) {
       record = await db.prepare('UPDATE christmas_checkout SET booking_ref = ?, expires = ? WHERE customer = ? AND booking_ref = ? RETURNING booking_ref')
         .bind(ref, expiresAt, customer, existing.booking_ref).first();
     }
