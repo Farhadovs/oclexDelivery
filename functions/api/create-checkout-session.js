@@ -1,3 +1,4 @@
+import { OfferError, reserveChristmasOffer } from '../lib/christmas-offer.js';
 import { drivingMiles, routeAddresses, RouteError } from '../lib/route-mileage.js';
 
 const rates = new Map([
@@ -25,6 +26,7 @@ export async function onRequestPost(context) {
     'Cache-Control': 'no-store'
   };
 
+  let offer;
   try {
     if (!env.STRIPE_SECRET_KEY) {
       return new Response(
@@ -84,15 +86,22 @@ export async function onRequestPost(context) {
       params.append('customer_email', customerContact.trim());
     }
 
+    const code = String(body.promoCode || '').trim().toUpperCase();
+    if (code) {
+      offer = await reserveChristmasOffer(env, code, { pickup, vehicleName, customerContact, amountPence, ref });
+      params.append('expires_at', String(offer.expiresAt));
+    }
+    const payable = amountPence - (offer?.discount || 0);
+
     params.append('line_items[0][price_data][currency]', 'gbp');
-    params.append('line_items[0][price_data][unit_amount]', String(amountPence));
+    params.append('line_items[0][price_data][unit_amount]', String(payable));
     params.append(
       'line_items[0][price_data][product_data][name]',
       `OCLEX Dedicated Courier — ${vehicleName} (${pickupPostcode} to ${dropoffPostcode})`
     );
     params.append(
       'line_items[0][price_data][product_data][description]',
-      `Ref: ${ref} | ${urgencyLabel} | ~${routeMiles} mi${stops.length ? ` | ${stops.length} extra stops` : ""} | Parcel: ${parcelDetails.slice(0, 120)}`
+      `Ref: ${ref} | ${urgencyLabel} | ~${routeMiles} mi${stops.length ? ` | ${stops.length} extra stops` : ""} | Parcel: ${parcelDetails.slice(0, 120)}${offer ? ` | XMAS10: £${(offer.discount / 100).toFixed(2)} off` : ""}`
     );
     params.append('line_items[0][quantity]', '1');
 
@@ -116,6 +125,11 @@ export async function onRequestPost(context) {
       notes: (bookingNotes || '').slice(0, 400),
       terms_accepted: 'true'
     };
+
+    if (offer) {
+      metadata.promo_code = code;
+      metadata.promo_discount_pence = String(offer.discount);
+    }
 
     for (const [key, value] of Object.entries(metadata)) {
       params.append(`metadata[${key}]`, value);
@@ -142,6 +156,7 @@ export async function onRequestPost(context) {
     const stripeData = await stripeRes.json();
 
     if (!stripeRes.ok) {
+      if (offer) await offer.release().catch(() => {});
       return new Response(
         JSON.stringify({ error: stripeData.error?.message || 'Stripe Checkout error.' }),
         { status: stripeRes.status, headers: jsonHeaders }
@@ -153,7 +168,8 @@ export async function onRequestPost(context) {
       { status: 200, headers: jsonHeaders }
     );
   } catch (err) {
-    if (err instanceof RouteError) return Response.json({ error: err.message }, { status: err.status, headers: jsonHeaders });
+    if (offer) await offer.release().catch(() => {});
+    if (err instanceof RouteError || err instanceof OfferError) return Response.json({ error: err.message }, { status: err.status, headers: jsonHeaders });
     return new Response(
       JSON.stringify({ error: err.message || 'Server error creating checkout session.' }),
       { status: 500, headers: jsonHeaders }
