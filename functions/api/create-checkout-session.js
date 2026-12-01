@@ -88,7 +88,8 @@ export async function onRequestPost(context) {
 
     const code = String(body.promoCode || '').trim().toUpperCase();
     if (code) {
-      offer = await reserveChristmasOffer(env, code, { pickup, vehicleName, customerContact, amountPence, ref });
+      offer = await reserveChristmasOffer(env, code, { pickup, vehicleName, customerContact, amountPence, ref,
+        previousCheckoutId: body.previousCheckoutId });
       params.append('expires_at', String(offer.expiresAt));
     }
     const payable = amountPence - (offer?.discount || 0);
@@ -164,7 +165,7 @@ export async function onRequestPost(context) {
     }
 
     return new Response(
-      JSON.stringify({ url: stripeData.url, id: stripeData.id, ref }),
+      JSON.stringify({ url: stripeData.url, id: stripeData.id, ref, totalPrice: payable / 100 }),
       { status: 200, headers: jsonHeaders }
     );
   } catch (err) {

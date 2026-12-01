@@ -1,6 +1,6 @@
 const offerStart = Date.UTC(2026, 11, 1);
 const offerEnd = Date.UTC(2026, 11, 25);
-const checkoutLifetime = 31 * 60;
+const checkoutLifetime = 32 * 60;
 const districts = new Set([
   'Bolton', 'Bury', 'Manchester', 'Oldham', 'Rochdale',
   'Salford', 'Stockport', 'Tameside', 'Trafford', 'Wigan'
@@ -52,7 +52,24 @@ async function checkBookingHistory(key, mobile) {
   throw new OfferError('Could not verify the Christmas offer. Try again or remove the code to continue.', 503);
 }
 
-export async function reserveChristmasOffer(env, code, { pickup, vehicleName, customerContact, amountPence, ref }) {
+async function replaceAbandonedCheckout(key, sessionId, mobile, bookingRef) {
+  if (typeof sessionId !== 'string' || !/^cs_(?:live|test)_[A-Za-z0-9]{1,200}$/.test(sessionId)) return false;
+  const url = 'https://api.stripe.com/v1/checkout/sessions/' + sessionId;
+  const headers = { Authorization: 'Bearer ' + key };
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+  if (!response.ok) return false;
+  const session = await response.json();
+  if (session.metadata?.booking_ref !== bookingRef || session.metadata.promo_code !== 'XMAS10' ||
+      mobileNumber(session.metadata.customer_contact) !== mobile || session.payment_status !== 'unpaid') return false;
+  if (session.status === 'expired') return true;
+  if (session.status !== 'open') return false;
+
+  // Stripe atomically expires open sessions. If the payment won the race, keep the existing reservation.
+  const expired = await fetch(url + '/expire', { method: 'POST', headers, signal: AbortSignal.timeout(8000) });
+  return expired.ok && (await expired.json()).status === 'expired';
+}
+
+export async function reserveChristmasOffer(env, code, { pickup, vehicleName, customerContact, amountPence, ref, previousCheckoutId }) {
   const now = Date.now();
   if (code !== 'XMAS10' || now < offerStart || now >= offerEnd) {
     throw new OfferError('This offer code is unavailable. Remove it to continue.');
@@ -73,9 +90,16 @@ export async function reserveChristmasOffer(env, code, { pickup, vehicleName, cu
   const db = env.TRACKING_DB;
   const expiresAt = Math.floor(Date.now() / 1000) + checkoutLifetime;
   await db.prepare('CREATE TABLE IF NOT EXISTS christmas_checkout (customer TEXT PRIMARY KEY, booking_ref TEXT NOT NULL, expires INTEGER NOT NULL)').run();
-  const record = await db.prepare('INSERT INTO christmas_checkout (customer, booking_ref, expires) VALUES (?, ?, ?) ON CONFLICT(customer) DO UPDATE SET booking_ref = excluded.booking_ref, expires = excluded.expires WHERE christmas_checkout.expires < ? RETURNING booking_ref')
+  let record = await db.prepare('INSERT INTO christmas_checkout (customer, booking_ref, expires) VALUES (?, ?, ?) ON CONFLICT(customer) DO UPDATE SET booking_ref = excluded.booking_ref, expires = excluded.expires WHERE christmas_checkout.expires < ? RETURNING booking_ref')
     .bind(customer, ref, expiresAt, Math.floor(now / 1000) - 90).first();
-  if (!record) throw new OfferError('A discounted checkout is already open for this number. Use that checkout or remove the code to continue.', 409);
+  if (!record && previousCheckoutId) {
+    const existing = await db.prepare('SELECT booking_ref FROM christmas_checkout WHERE customer = ?').bind(customer).first();
+    if (existing && await replaceAbandonedCheckout(env.STRIPE_SECRET_KEY, previousCheckoutId, mobile, existing.booking_ref)) {
+      record = await db.prepare('UPDATE christmas_checkout SET booking_ref = ?, expires = ? WHERE customer = ? AND booking_ref = ? RETURNING booking_ref')
+        .bind(ref, expiresAt, customer, existing.booking_ref).first();
+    }
+  }
+  if (!record) throw new OfferError('A discounted checkout is already open for this number. Return to the original checkout or try again once it expires.', 409);
 
   return {
     discount: Math.min(3000, Math.round(amountPence / 10)),

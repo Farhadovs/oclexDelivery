@@ -494,6 +494,7 @@
     const ROAD_FACTOR = 1.25;
     const WHATSAPP_NUMBER = "447940000420";
     const DRAFT_KEY = "oclex_draft_v3";
+    const PROMO_CHECKOUT_KEY = "oclex_promo_checkout";
 
     const VEHICLES = [
       { id: "car", name: "Car", subtitle: "Small parcels & docs", specs: "Up to 150kg • Boot/seats", image: "assets/car.png", minFare: 35, perMile: 1.64 },
@@ -1096,7 +1097,8 @@
         parcelDetails: document.getElementById("parcelDetails").value,
         bookingNotes: document.getElementById("bookingNotes").value,
         customerName: document.getElementById("customerName").value,
-        contactInfo: document.getElementById("contactInfo").value
+        contactInfo: document.getElementById("contactInfo").value,
+        promoCode: christmasOfferActive ? document.getElementById("promoCode").value : ""
       };
       try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); } catch (e) {}
     }
@@ -1134,10 +1136,15 @@
         if (d.bookingNotes) document.getElementById("bookingNotes").value = d.bookingNotes;
         if (d.customerName) document.getElementById("customerName").value = d.customerName;
         if (d.contactInfo) document.getElementById("contactInfo").value = d.contactInfo;
+        if (christmasOfferActive && typeof d.promoCode === "string" && d.promoCode) {
+          const promoField = document.getElementById("promoCode");
+          promoField.value = d.promoCode;
+          promoField.closest("details").open = true;
+        }
       } catch (e) {}
     }
 
-    ["parcelDetails", "bookingNotes", "customerName", "contactInfo"].forEach((id) => {
+    ["parcelDetails", "bookingNotes", "customerName", "contactInfo", "promoCode"].forEach((id) => {
       document.getElementById(id).addEventListener("input", saveDraft);
     });
 
@@ -1200,6 +1207,9 @@
       const payload = { ...q, bookingNotes: dispatchNotes,
         promoCode: christmasOfferActive ? document.getElementById("promoCode").value.trim() : "" };
       saveDraft();
+      if (payload.promoCode) {
+        try { payload.previousCheckoutId = sessionStorage.getItem(PROMO_CHECKOUT_KEY); } catch {}
+      }
 
       const btn = document.getElementById("bookBtn");
       btn.disabled = true;
@@ -1217,13 +1227,24 @@
           await calculateQuote();
         }
         if (!res.ok || !data.url) throw new Error(data.error || "Could not start payment");
+        if (payload.promoCode && data.id) {
+          try { sessionStorage.setItem(PROMO_CHECKOUT_KEY, data.id); } catch {}
+        }
         if (data.ref) {
-          try { localStorage.setItem(`oclex_booking_${data.ref}`, JSON.stringify(payload)); } catch {}
+          const savedBooking = { ...q, bookingNotes: dispatchNotes, totalPrice: data.totalPrice ?? q.totalPrice };
+          try { localStorage.setItem(`oclex_booking_${data.ref}`, JSON.stringify(savedBooking)); } catch {}
         }
         window.location.href = data.url;
       } catch (err) {
         btn.disabled = false;
         statusEl.textContent = err.message;
+      }
+    });
+
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) {
+        document.getElementById("bookBtn").disabled = false;
+        document.getElementById("statusMsg").textContent = "";
       }
     });
 
