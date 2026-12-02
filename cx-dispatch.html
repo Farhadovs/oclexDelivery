@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="same-origin">
+  <title>CX Dispatch | OCLEX</title>
+  <link rel="stylesheet" href="/assets/cx-dispatch.css">
+  <script type="module" src="/assets/cx-dispatch.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell bar">
+      <img src="/assets/oclex-wordmark.svg" width="132" height="26" alt="OCLEX">
+      <a href="/tracking-admin">Back to Dispatch</a>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="heading">
+      <h1>CX Dispatch</h1>
+      <p id="connection" hidden>CX live quoting is disconnected</p>
+    </div>
+    <p id="notice" role="status" aria-live="polite">Checking your Dispatch sign-in…</p>
+    <a id="sign-in" class="button" href="/tracking-admin" hidden>Sign in to Dispatch</a>
+
+    <div id="workspace" hidden>
+      <div class="columns">
+        <section class="card">
+          <div class="card-heading">
+            <h2>Your shift</h2>
+            <span id="shift-status" class="pill">Paused</span>
+          </div>
+          <form id="shift-form">
+            <div class="fields">
+              <label class="wide">Next drop-off or current location
+                <input name="from" required maxlength="180" placeholder="e.g. M12 6JH" autocomplete="off">
+              </label>
+              <div class="eta-field">
+                <label for="drop-eta">Drop-off ETA</label>
+                <input id="drop-eta" name="readyAt" required type="datetime-local">
+                <button id="eta-now" type="button">Use now</button>
+              </div>
+              <label>Unloading (min)
+                <input name="unload" required type="number" min="0" max="120" step="1" value="10" inputmode="numeric">
+              </label>
+              <label>Minimum quote (£)
+                <input name="minimum" required type="number" min="1" max="5000" step=".01" inputmode="decimal" placeholder="e.g. 39">
+              </label>
+              <label>Maximum quote (£)
+                <input name="maximum" required type="number" min="1" max="5000" step=".01" inputmode="decimal" placeholder="e.g. 70">
+              </label>
+            </div>
+            <details id="rules">
+              <summary>Working area and pricing</summary>
+              <div class="fields">
+                <label class="wide">Base postcode or area
+                  <input name="base" required maxlength="180" value="Manchester" autocomplete="off">
+                </label>
+                <label>Working radius (mi)
+                  <select name="range">
+                    <option>10</option><option>30</option><option>50</option><option selected>100</option>
+                    <option>200</option><option>300</option>
+                  </select>
+                </label>
+                <label>Max. empty miles to pickup
+                  <input name="emptyLimit" required type="number" min="0" max="300" step="1" value="15" inputmode="numeric">
+                </label>
+                <label>Target per loaded mile (£)
+                  <input name="rate" required type="number" min=".1" max="25" step=".01" value="1.85" inputmode="decimal">
+                </label>
+                <label>Flexible pickup allowance (min)
+                  <input name="late" required type="number" min="0" max="120" step="1" value="10" inputmode="numeric">
+                </label>
+              </div>
+              <p class="hint">The working radius is measured by road from your base. Change the suggested £1.85 rate as you learn which quotes win.</p>
+            </details>
+            <div class="actions">
+              <button id="save-shift" class="button" type="submit">Start shift</button>
+              <button id="pause" class="button secondary" type="button" hidden>Pause</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card-heading">
+            <h2>Check a load</h2>
+          </div>
+          <form id="load-form">
+            <div class="fields">
+              <label>Pickup postcode
+                <input name="pickup" required maxlength="180" placeholder="e.g. M13 9PL" autocomplete="off">
+              </label>
+              <label>Delivery postcode
+                <input name="delivery" required maxlength="180" placeholder="e.g. CH3 8BZ" autocomplete="off">
+              </label>
+              <label>Pickup window opens
+                <input name="opensAt" type="datetime-local">
+              </label>
+              <label>Pickup window closes
+                <input name="closesAt" type="datetime-local">
+              </label>
+              <label class="checkbox wide"><input name="strict" type="checkbox"> Strict pickup deadline</label>
+            </div>
+            <div class="actions"><button id="check-load" class="button" type="submit" disabled>Check route and price</button></div>
+          </form>
+
+          <div id="result" class="result" aria-live="polite" hidden>
+            <strong id="decision"></strong>
+            <p id="summary"></p>
+            <p id="qualification" class="hint"></p>
+            <ul id="issues" hidden></ul>
+          </div>
+        </section>
+      </div>
+
+      <section class="card log">
+        <div class="card-heading"><h2>Recent quotes</h2></div>
+        <p id="empty-log" class="hint">Checked loads will appear here.</p>
+        <ul id="history"></ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
