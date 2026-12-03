@@ -108,9 +108,12 @@ function showResult(result) {
     lengths.format(result.emptyMiles) + ' mi empty (' + result.driveMinutes + ' min) · ' +
     lengths.format(result.loadedMiles) + ' mi loaded (' + result.loadedMinutes + ' min)';
   const notes = [];
+  if (Number.isFinite(result.homeMiles)) {
+    notes.push('Delivery to base: ' + lengths.format(result.homeMiles) + ' mi (' + result.homeMinutes + ' min).');
+  }
   if (result.lateMinutes) notes.push(result.lateMinutes + ' min after the pickup window closes.');
   if (result.approximate) notes.push('Area estimate. Check full postcodes before quoting.');
-  if (result.quote !== null && result.limited) notes.push('Your price limits adjusted the suggested quote.');
+  if (result.quote !== null && result.minimumApplied) notes.push('Your minimum quote was applied.');
   if (result.quote !== null) notes.push('Suggested CX note: Can collect around ' + time.format(result.collectionAt) + '.');
   byId('qualification').textContent = notes.join(' ');
   byId('issues').hidden = !result.issues.length;
@@ -137,12 +140,7 @@ shiftForm.addEventListener('submit', event => {
   event.preventDefault();
   const settings = Object.fromEntries(new FormData(shiftForm));
   settings.readyAt = new Date(settings.readyAt).getTime();
-  for (const key of ['unload', 'range', 'emptyLimit', 'late', 'minimum', 'maximum', 'rate']) settings[key] = Number(settings[key]);
-  if (settings.maximum < settings.minimum) {
-    showNotice('Maximum quote must be at least the minimum quote.', true);
-    shiftForm.elements.maximum.focus();
-    return;
-  }
+  for (const key of ['unload', 'range', 'emptyLimit', 'late', 'minimum', 'rate']) settings[key] = Number(settings[key]);
   return run(async () => {
     const state = await request(active ? 'save' : 'start', { settings });
     dirty = false;
@@ -180,7 +178,8 @@ run(async () => {
   shiftForm.elements.readyAt.value = toLocalInput(Date.now());
   if (state.settings) {
     for (const [key, value] of Object.entries(state.settings)) {
-      shiftForm.elements[key].value = key === 'readyAt' ? toLocalInput(value) : value;
+      const field = shiftForm.elements.namedItem(key);
+      if (field) field.value = key === 'readyAt' ? toLocalInput(value) : value;
     }
   }
   byId('workspace').hidden = false;

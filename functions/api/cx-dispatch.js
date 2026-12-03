@@ -16,14 +16,14 @@ function number(value, min, max) {
 }
 
 function shiftSettings(input) {
-  const { readyAt, unload, range, emptyLimit, late, minimum, maximum, rate } = input || {};
+  const { readyAt, unload, range, emptyLimit, late, minimum, rate } = input || {};
   const base = location(input?.base);
   const from = location(input?.from);
   if (!base || !from || !number(readyAt, Date.now() - day, Date.now() + 7 * day) ||
       !number(unload, 0, 120) || !number(range, 1, 500) || !number(emptyLimit, 0, 300) ||
-      !number(late, 0, 120) || !number(minimum, 1, 5000) || !number(maximum, minimum, 5000) ||
+      !number(late, 0, 120) || !number(minimum, 1, 5000) ||
       !number(rate, 0.1, 25)) return null;
-  return { base, from, readyAt, unload, range, emptyLimit, late, minimum, maximum, rate };
+  return { base, from, readyAt, unload, range, emptyLimit, late, minimum, rate };
 }
 
 function routeLeg(from, to, departure) {
@@ -31,22 +31,21 @@ function routeLeg(from, to, departure) {
 }
 
 export function assessQuote(settings, load, legs, departure) {
-  const [toPickup, carrying, baseToPickup, baseToDelivery] = legs;
+  const [toPickup, carrying, backToBase] = legs;
   const pickupEta = departure + toPickup.minutes * minute;
   const collectionAt = Math.max(pickupEta, load.opensAt ?? pickupEta);
   const lateMinutes = load.closesAt === null ? 0 : Math.max(0, Math.ceil((pickupEta - load.closesAt) / minute));
-  const farthest = Math.max(baseToPickup.miles, baseToDelivery.miles);
-  const recommended = Math.round(carrying.miles * settings.rate);
-  const quote = Math.round(Math.max(settings.minimum, Math.min(settings.maximum, recommended)) * 100) / 100;
+  const recommended = Math.round(carrying.miles * settings.rate * 100) / 100;
+  const quote = Math.max(settings.minimum, recommended);
   const issues = [];
   if (toPickup.miles > settings.emptyLimit) issues.push('Pickup is beyond your empty-mile limit.');
-  if (farthest > settings.range) issues.push('The route is outside your working radius.');
+  if (carrying.miles > settings.range) issues.push('The loaded trip exceeds your ' + settings.range + ' mi limit for one job.');
   if (lateMinutes > (load.strict ? 0 : settings.late)) issues.push('Pickup is later than your allowed window.');
   return {
     pickupEta, collectionAt, lateMinutes, quote: issues.length ? null : quote,
     emptyMiles: toPickup.miles, driveMinutes: toPickup.minutes, loadedMiles: carrying.miles,
-    loadedMinutes: carrying.minutes, farthest, issues,
-    limited: recommended < settings.minimum || recommended > settings.maximum,
+    loadedMinutes: carrying.minutes, homeMiles: backToBase.miles, homeMinutes: backToBase.minutes, issues,
+    minimumApplied: recommended < settings.minimum,
     approximate: [settings.from, settings.base, load.pickup, load.delivery].some(value => postcodeDistrict.test(value))
   };
 }
@@ -83,7 +82,7 @@ export async function onRequestPost({ request, env }) {
 
     if (body?.action === 'start' || body?.action === 'save') {
       const settings = shiftSettings(body.settings);
-      if (!settings) return reply({ error: 'Check your shift details, pickup limits and quote range.' }, 400);
+      if (!settings) return reply({ error: 'Check your shift details, pickup limits and minimum quote.' }, 400);
       await db.prepare('INSERT INTO cx_shifts VALUES (?, ?, ?) ON CONFLICT(username) DO UPDATE SET settings = excluded.settings, active = MAX(active, excluded.active)')
         .bind(username, JSON.stringify(settings), body.action === 'start' ? 1 : 0).run();
       return reply(await readState(db, username));
@@ -118,7 +117,7 @@ export async function onRequestPost({ request, env }) {
     const departure = Math.max(Date.now(), settings.readyAt + settings.unload * minute);
     const legs = await dispatchLegs(request, env, [
       routeLeg(settings.from, pickup, departure), routeLeg(pickup, delivery),
-      routeLeg(settings.base, pickup), routeLeg(settings.base, delivery)
+      routeLeg(delivery, settings.base)
     ]);
     const result = assessQuote(settings, { pickup, delivery, opensAt, closesAt, strict: body.strict === true }, legs, departure);
     const id = crypto.randomUUID();
