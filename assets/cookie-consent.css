@@ -1,0 +1,106 @@
+.cookie-banner {
+  position: fixed;
+  z-index: 45;
+  inset-inline: 0;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(calc(100% - 2rem), 62rem);
+  max-height: 65vh;
+  margin-inline: auto;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.125rem 1.5rem;
+  border: 1px solid #cbd8ee;
+  border-radius: 1.5rem;
+  background: #fff;
+  color: #162742;
+  box-shadow: 0 8px 32px rgb(16 38 70 / 18%);
+  font-size: .9375rem;
+  line-height: 1.5;
+}
+
+.cookie-banner[hidden] {
+  display: none;
+}
+
+.cookie-banner-copy h2 {
+  margin: 0 0 .25rem;
+  font-size: 1.0625rem;
+  font-weight: 750;
+}
+
+.cookie-banner-copy p {
+  margin: 0;
+}
+
+.cookie-banner-details summary,
+.cookie-settings-link {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+.cookie-banner-details summary {
+  width: fit-content;
+  margin-top: .3rem;
+  color: #0b4fbe;
+  font-weight: 650;
+}
+
+.cookie-banner-details p {
+  margin: .375rem 0 0;
+}
+
+.cookie-banner-actions {
+  display: flex;
+  flex: none;
+  gap: .625rem;
+}
+
+.cookie-banner-actions button {
+  min-height: 44px;
+  padding: .5rem 1.125rem;
+  border: 1px solid #0b4fbe;
+  border-radius: .75rem;
+  background: #edf4ff;
+  color: #12366e;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.cookie-banner-actions button:hover {
+  background: #dbeaff;
+}
+
+.cookie-banner :focus-visible,
+.cookie-settings-link:focus-visible {
+  outline: 2px solid #3279ed;
+  outline-offset: 3px;
+}
+
+.cookie-settings-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #e4eaf5;
+  font: inherit;
+}
+
+@media (max-width: 40rem) {
+  .cookie-banner {
+    bottom: max(.75rem, env(safe-area-inset-bottom));
+    width: calc(100% - 1.5rem);
+    flex-direction: column;
+    align-items: stretch;
+    gap: .625rem;
+    padding: .875rem 1rem;
+    border-radius: 1rem;
+  }
+
+  .cookie-banner-actions button {
+    flex: 1;
+  }
+}
