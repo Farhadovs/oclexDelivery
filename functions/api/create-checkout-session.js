@@ -2,7 +2,7 @@ import { OfferError, reserveChristmasOffer } from '../lib/christmas-offer.js';
 import { drivingMiles, routeAddresses, RouteError } from '../lib/route-mileage.js';
 
 const rates = new Map([
-  ['Car', [3500, 164]], ['Small Van', [4500, 164]], ['SWB Van', [5500, 180]],
+  ['Car', [3500, 164, 5]], ['Small Van', [4500, 164, 5]], ['SWB Van', [5500, 180]],
   ['LWB Van', [7000, 200]], ['Luton Van', [9500, 230]]
 ]);
 
@@ -62,7 +62,9 @@ export async function onRequestPost(context) {
     const routeMiles = env.GOOGLE_ROUTES_API_KEY
       ? await drivingMiles(request, env, routeAddresses(pickup, stops.map(stop => stop.address), dropoff))
       : Number(miles);
-    const amountPence = rate[0] + rate[1] * routeMiles + 1000 * stops.length;
+    const [startingPence, perMilePence, includedMiles = 0] = rate;
+    const billableMiles = Math.max(0, routeMiles - includedMiles);
+    const amountPence = startingPence + perMilePence * billableMiles + 1000 * stops.length;
     if (!Number.isSafeInteger(routeMiles) || routeMiles < 1 || !Number.isSafeInteger(amountPence)) {
       return Response.json({ error: 'Invalid route mileage.' }, { status: 400, headers: jsonHeaders });
     }

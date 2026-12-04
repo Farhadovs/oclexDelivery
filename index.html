@@ -358,7 +358,7 @@
         </div>
 
         <p class="text-[11px] text-zinc-400 leading-relaxed">
-          Your quote combines the starting charge and a per-mile charge for the full estimated distance, plus £10 for each extra stop. Secure card checkout via Stripe with instant booking reference.
+          Car and small van quotes include the first 5 miles. For larger vans, mileage is charged from the first mile. Each extra stop adds £10. Secure card checkout via Stripe with instant booking reference.
         </p>
         <details data-christmas hidden class="rounded-lg border border-zinc-200 px-3 py-2 text-sm">
           <summary class="cursor-pointer font-semibold text-[#0B4FBE]">Have a Christmas offer code?</summary>
@@ -500,8 +500,8 @@
     const PROMO_CHECKOUT_KEY = "oclex_promo_checkout";
 
     const VEHICLES = [
-      { id: "car", name: "Car", subtitle: "Small parcels & docs", specs: "Up to 150kg • Boot/seats", image: "assets/car.png", minFare: 35, perMile: 1.64 },
-      { id: "small_van", name: "Small Van", subtitle: "Caddy / Berlingo", specs: "Up to 600kg • 1 Euro pallet", image: "assets/small-van.png", minFare: 45, perMile: 1.64 },
+      { id: "car", name: "Car", subtitle: "Small parcels & docs", specs: "Up to 150kg • Boot/seats", image: "assets/car.png", minFare: 35, includedMiles: 5, perMile: 1.64 },
+      { id: "small_van", name: "Small Van", subtitle: "Caddy / Berlingo", specs: "Up to 600kg • 1 Euro pallet", image: "assets/small-van.png", minFare: 45, includedMiles: 5, perMile: 1.64 },
       { id: "swb", name: "SWB Van", subtitle: "Short Wheelbase Transit", specs: "Up to 900kg • 2 Euro pallets", image: "assets/swb-van.png", minFare: 55, perMile: 1.80 },
       { id: "lwb", name: "LWB Van", subtitle: "Long Wheelbase Sprinter", specs: "Up to 1,200kg • 3–4 pallets", image: "assets/lwb-van.png", minFare: 70, perMile: 2.00 },
       { id: "luton", name: "Luton Van", subtitle: "Box body (tail lift)", specs: "Up to 1,000kg • Bulky/pallets", image: "assets/luton-van.png", minFare: 95, perMile: 2.30 }
@@ -996,7 +996,8 @@
           preview = points;
         }
         const stopFee = stops.length * 10;
-        const totalPrice = (selectedVehicle.minFare * 100 + estMiles * Math.round(selectedVehicle.perMile * 100) + stopFee * 100) / 100;
+        const billableMiles = Math.max(0, estMiles - (selectedVehicle.includedMiles ?? 0));
+        const totalPrice = (selectedVehicle.minFare * 100 + billableMiles * Math.round(selectedVehicle.perMile * 100) + stopFee * 100) / 100;
         const stopQuote = document.getElementById("extraStopQuote");
         stopQuote.textContent = `${stops.length} extra ${stops.length === 1 ? "stop" : "stops"} × £10 = ${fmtGBP(stopFee)} included`;
         stopQuote.classList.toggle("hidden", !stops.length);
