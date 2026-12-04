@@ -1,3 +1,5 @@
+import { formatGoods } from './pod-goods.js';
+
 const width = 1190;
 const height = 1684;
 const margin = 80;
@@ -81,7 +83,7 @@ function wrap(ctx, text, max) {
 export async function renderDeliveryPages(reference, note, drops, stopTitle) {
   const logo = await loadImage('/assets/oclex-wordmark.svg');
   const sections = [
-    { title: 'Collection', name: note.sender, address: note.address, signature: note.signature },
+    { title: 'Collection', name: note.sender, address: note.address, signature: note.signature, goods: note.goods },
     ...drops.map((drop, index) => ({ title: stopTitle(index, drops.length, true), name: drop.receiver,
       address: drop.address, signature: drop.signature, condition: 'Goods received in good condition' }))
   ];
@@ -147,7 +149,8 @@ export async function renderDeliveryPages(reference, note, drops, stopTitle) {
     const names = wrap(ctx, section.name.toUpperCase().replace(/\s+/g, ' '), width - 2 * margin - 56);
     ctx.font = '24px sans-serif';
     const addresses = wrap(ctx, section.address.toUpperCase().replace(/\s+/g, ' '), width - 2 * margin - 56);
-    const blockHeight = 222 + (names.length + addresses.length) * 32 + (section.condition ? 34 : 0);
+    const goods = (section.goods || []).flatMap(item => wrap(ctx, formatGoods(item), width - 2 * margin - 56));
+    const blockHeight = 222 + (names.length + addresses.length + goods.length) * 32 + (goods.length ? 38 : 0) + (section.condition ? 34 : 0);
     if (cursor + blockHeight > height - margin) {
       await finishPage();
       startPage();
@@ -165,6 +168,14 @@ export async function renderDeliveryPages(reference, note, drops, stopTitle) {
     for (const address of addresses) {
       text(address, margin + 26, y, '24px sans-serif');
       y += 32;
+    }
+    if (goods.length) {
+      text('Goods collected', margin + 26, y, 'bold 24px sans-serif');
+      y += 38;
+      for (const item of goods) {
+        text(item, margin + 26, y, '24px sans-serif');
+        y += 32;
+      }
     }
     if (section.condition) {
       text(section.condition, margin + 26, y, '22px sans-serif', '#215648');

@@ -1,4 +1,5 @@
 import { renderDeliveryPages, saveDeliveryPdf } from './delivery-note-pdf.js';
+import { goodsTypes, maxGoodsRows, maxGoodsDescription, maxGoodsQuantity, formatGoods } from './pod-goods.js';
 
 const screen = document.getElementById('screen');
 const title = document.getElementById('title');
@@ -194,6 +195,120 @@ function stopTitle(index, total, finished) {
   return 'Delivery ' + (index + 1) + (finished && index === total - 1 ? ' (Final)' : '');
 }
 
+function goodsFields(form, savedGoods) {
+  const group = element('fieldset', '', 'goods-fields');
+  group.append(element('legend', 'Goods collected'));
+  const modeLabel = element('label', 'Item type');
+  const mode = document.createElement('select');
+  function fillTypes(select, choices) {
+    for (const choice of choices) {
+      const option = element('option', choice || 'Select item type (optional)');
+      option.value = choice;
+      select.append(option);
+    }
+  }
+  fillTypes(mode, ['', ...goodsTypes, 'Mixed load']);
+  modeLabel.append(mode);
+  group.append(modeLabel);
+  const list = element('div');
+  group.append(list);
+  const rows = [];
+  const add = element('button', 'Add item');
+  add.type = 'button';
+  add.addEventListener('click', () => {
+    appendRow({ type: goodsTypes[0], quantity: 1, description: '' });
+    rows.at(-1).type.focus();
+  });
+  group.append(add);
+  form.append(group);
+
+  function updateControls() {
+    add.hidden = mode.value !== 'Mixed load';
+    add.disabled = rows.length >= maxGoodsRows;
+    for (const row of rows) row.remove.disabled = rows.length <= 1;
+  }
+
+  function appendRow(item) {
+    const container = element('div', '', 'goods-row');
+    const typeLabel = element('label', 'Item type');
+    const type = document.createElement('select');
+    fillTypes(type, goodsTypes);
+    type.value = item.type;
+    typeLabel.append(type);
+    typeLabel.hidden = mode.value !== 'Mixed load';
+    container.append(typeLabel);
+
+    const quantityLabel = element('label', 'Quantity');
+    const stepper = element('div', '', 'goods-stepper');
+    const quantity = document.createElement('input');
+    quantity.type = 'number';
+    quantity.inputMode = 'numeric';
+    quantity.min = '1';
+    quantity.max = String(maxGoodsQuantity);
+    quantity.required = true;
+    quantity.value = String(item.quantity);
+    const adjust = amount => {
+      quantity.value = String(Math.min(maxGoodsQuantity, Math.max(1, (quantity.valueAsNumber || 1) + amount)));
+    };
+    const minus = button('−', () => adjust(-1));
+    minus.setAttribute('aria-label', 'Decrease quantity');
+    const plus = button('+', () => adjust(1));
+    plus.setAttribute('aria-label', 'Increase quantity');
+    quantityLabel.append(quantity);
+    stepper.append(minus, quantityLabel, plus);
+    container.append(stepper);
+
+    const description = field(container, 'Description (optional)', { max: maxGoodsDescription, value: item.description });
+    description.required = false;
+    const remove = element('button', 'Remove item');
+    remove.type = 'button';
+    remove.addEventListener('click', () => {
+      rows.splice(rows.indexOf(row), 1);
+      container.remove();
+      updateControls();
+      (add.disabled ? rows.at(-1).type : add).focus();
+    });
+    remove.hidden = mode.value !== 'Mixed load';
+    const row = { type, quantity, description, remove };
+    rows.push(row);
+    container.append(remove);
+    list.append(container);
+    updateControls();
+  }
+
+  mode.value = savedGoods.length > 1 ? 'Mixed load' : savedGoods[0]?.type || '';
+  function read() {
+    return rows.map(row => ({
+      type: mode.value === 'Mixed load' ? row.type.value : mode.value,
+      quantity: row.quantity.valueAsNumber,
+      description: row.description.value.trim()
+    }));
+  }
+  let previousMode = mode.value;
+  mode.addEventListener('change', () => {
+    const existing = rows.map(row => ({
+      type: previousMode === 'Mixed load' ? row.type.value : previousMode,
+      quantity: row.quantity.valueAsNumber || 1,
+      description: row.description.value
+    }));
+    previousMode = mode.value;
+    rows.length = 0;
+    list.replaceChildren();
+    if (mode.value === 'Mixed load' && existing.length) existing.forEach(appendRow);
+    else if (mode.value) appendRow({ type: mode.value === 'Mixed load' ? goodsTypes[0] : mode.value, quantity: existing[0]?.quantity || 1, description: existing[0]?.description || '' });
+    updateControls();
+  });
+  savedGoods.forEach(appendRow);
+  updateControls();
+  return read;
+}
+
+function goodsList(items) {
+  const list = element('ul', '', 'goods-list');
+  for (const item of items) list.append(element('li', formatGoods(item)));
+  return list;
+}
+
 function signing(action, note, count = 0) {
   const drop = action === 'drop';
   show(drop ? stopTitle(count, count + 1, false) : action === 'edit' ? 'Edit collection' : 'Collection');
@@ -201,6 +316,10 @@ function signing(action, note, count = 0) {
   form.append(noteMetadata(note.job_date, note.driver_ref, note.id ? ref(note.id) : ''));
   const name = field(form, drop ? 'Receiver name' : 'Sender name', { uppercase: true, value: action === 'edit' ? note.sender : '' });
   const address = field(form, drop ? 'Delivery address' : 'Collection address', { multiline: true, uppercase: true, max: 400, value: action === 'edit' ? note.address : '' });
+  const readGoods = !drop && count === 0 ? goodsFields(form, note.goods || []) : null;
+  if (!drop && count > 0 && note.goods?.length) {
+    form.append(element('p', 'Goods collected'), goodsList(note.goods));
+  }
   const good = document.createElement('input');
   good.type = 'checkbox';
   if (drop) {
@@ -215,7 +334,7 @@ function signing(action, note, count = 0) {
     if (drop && !good.checked) throw new Error('Confirm the goods condition before signing.');
     const signature = pad.read();
     if (!signature) throw new Error('Capture a signature before saving.');
-    const response = await notes({ action, id: note.id, name: name.value, address: address.value, signature, good: good.checked, requestId });
+    const response = await notes({ action, id: note.id, name: name.value, address: address.value, signature, good: good.checked, requestId, goods: readGoods?.() });
     const id = response.id || note.id;
     try { await open(id); }
     catch (error) {
@@ -227,10 +346,11 @@ function signing(action, note, count = 0) {
   screen.append(form, button('Back', () => note.id ? open(note.id) : home()));
 }
 
-function proofSection(label, name, address, signature, status) {
+function proofSection(label, name, address, signature, status, goods) {
   const section = element('section', '', 'proof');
   section.append(element('h2', label), element('strong', name.toUpperCase()), element('address', address.toUpperCase()));
   if (status) section.append(element('p', status));
+  if (goods?.length) section.append(element('p', 'Goods collected'), goodsList(goods));
   const img = document.createElement('img');
   img.alt = label + ' signature';
   img.src = signature;
@@ -243,14 +363,14 @@ async function open(id) {
   show(ref(note.id));
   const card = element('section', '', 'card');
   card.append(noteMetadata(note.job_date, note.driver_ref, '', note.finished ? 'Complete' : 'In progress'));
-  const collection = proofSection('Collection', note.sender, note.address, note.signature);
+  const collection = proofSection('Collection', note.sender, note.address, note.signature, '', note.goods);
   card.append(collection);
   const deliverySections = drops.map((drop, i) => proofSection(stopTitle(i, drops.length, note.finished), drop.receiver, drop.address, drop.signature, 'Goods received in good condition'));
   card.append(...deliverySections);
   const actions = element('div', '', 'actions');
   if (!note.finished) {
     actions.append(button(drops.length ? 'Add delivery' : 'Record delivery', () => signing('drop', note, drops.length), 'primary'));
-    actions.append(button('Edit collection', () => signing('edit', note)));
+    actions.append(button('Edit collection', () => signing('edit', note, drops.length)));
     if (drops.length) actions.append(button('Complete note', async () => {
       if (!confirm('Complete this note with the saved delivery signatures?')) return;
       await notes({ action: 'finish', id }); await open(id);

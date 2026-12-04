@@ -1,9 +1,31 @@
 import { currentSession, sameOrigin } from '../lib/dispatch-auth.js';
 import { reply } from '../lib/tracking.js';
+import { goodsTypes, maxGoodsRows, maxGoodsQuantity, maxGoodsDescription } from '../../assets/pod-goods.js';
 
 const ukDate = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', dateStyle: 'short' }).format(new Date());
 const clean = (value, max) => typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
+
+function validGoods(items) {
+  return Array.isArray(items) && items.length <= maxGoodsRows && items.every(item =>
+    item && goodsTypes.includes(item.type) && Number.isInteger(item.quantity) &&
+    item.quantity >= 1 && item.quantity <= maxGoodsQuantity &&
+    typeof item.description === 'string' && item.description.length <= maxGoodsDescription
+  );
+}
+
+async function ensureGoodsColumn(db) {
+  const hasGoods = async () => {
+    const { results } = await db.prepare('PRAGMA table_info(pod_notes)').all();
+    return results.some(column => column.name === 'goods');
+  };
+  if (await hasGoods()) return;
+  try {
+    await db.prepare("ALTER TABLE pod_notes ADD COLUMN goods TEXT NOT NULL DEFAULT '[]'").run();
+  } catch (error) {
+    if (!(await hasGoods())) throw error;
+  }
+}
 
 export async function onRequestPost({ request, env }) {
   if (!sameOrigin(request)) return reply({ error: 'Invalid origin.' }, 403);
@@ -19,7 +41,7 @@ export async function onRequestPost({ request, env }) {
     const body = JSON.parse(raw);
     await db.batch([
       db.prepare('CREATE TABLE IF NOT EXISTS pod_drivers (username TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, reference TEXT NOT NULL)'),
-      db.prepare('CREATE TABLE IF NOT EXISTS pod_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id TEXT NOT NULL, driver_ref TEXT NOT NULL, driver_name TEXT NOT NULL, job_date TEXT NOT NULL, sender TEXT NOT NULL, address TEXT NOT NULL, signature TEXT NOT NULL, finished INTEGER NOT NULL DEFAULT 0, request_id TEXT NOT NULL UNIQUE)'),
+      db.prepare('CREATE TABLE IF NOT EXISTS pod_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, driver_id TEXT NOT NULL, driver_ref TEXT NOT NULL, driver_name TEXT NOT NULL, job_date TEXT NOT NULL, sender TEXT NOT NULL, address TEXT NOT NULL, signature TEXT NOT NULL, finished INTEGER NOT NULL DEFAULT 0, request_id TEXT NOT NULL UNIQUE, goods TEXT NOT NULL DEFAULT \'[]\')'),
       db.prepare('CREATE TABLE IF NOT EXISTS pod_drops (id INTEGER PRIMARY KEY AUTOINCREMENT, note_id INTEGER NOT NULL, receiver TEXT NOT NULL, address TEXT NOT NULL, signature TEXT NOT NULL, received_at TEXT NOT NULL, request_id TEXT NOT NULL UNIQUE)')
     ]);
     if (body.action === 'assign' || body.action === 'accounts') {
@@ -51,10 +73,18 @@ export async function onRequestPost({ request, env }) {
         !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+={0,2}$/.test(signature))) {
       return reply({ error: 'Enter the name and address and capture a signature.' }, 400);
     }
+    const collection = body.action === 'create' || body.action === 'edit';
+    if (collection && body.goods !== undefined && !validGoods(body.goods)) {
+      return reply({ error: 'Check the item types, quantities and descriptions.' }, 400);
+    }
+    const goods = collection && body.goods !== undefined ? JSON.stringify(body.goods.map(item => ({
+      type: item.type, quantity: item.quantity, description: item.description.replace(/\s+/g, ' ').trim()
+    }))) : null;
+    if (collection || body.action === 'open') await ensureGoodsColumn(db);
     if (body.action === 'create') {
       if (!uuid.test(body.requestId || '')) return reply({ error: 'Invalid save request.' }, 400);
-      await db.prepare('INSERT INTO pod_notes (driver_id, driver_ref, driver_name, job_date, sender, address, signature, request_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(request_id) DO NOTHING')
-        .bind(profile.id, profile.reference, user.name, ukDate(), name, address, signature, body.requestId).run();
+      await db.prepare('INSERT INTO pod_notes (driver_id, driver_ref, driver_name, job_date, sender, address, signature, request_id, goods) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(request_id) DO NOTHING')
+        .bind(profile.id, profile.reference, user.name, ukDate(), name, address, signature, body.requestId, goods ?? '[]').run();
       const row = await db.prepare('SELECT id FROM pod_notes WHERE request_id = ? AND driver_id = ?').bind(body.requestId, profile.id).first();
       return row ? reply({ id: row.id }) : reply({ error: 'Could not create note.' }, 409);
     }
@@ -64,13 +94,14 @@ export async function onRequestPost({ request, env }) {
     if (!note) return reply({ error: 'Delivery note not found.' }, 404);
     if (body.action === 'open') {
       const { results } = await db.prepare('SELECT receiver, address, signature, received_at FROM pod_drops WHERE note_id = ? ORDER BY id').bind(note.id).all();
-      return reply({ note, drops: results });
+      const saved = await db.prepare('SELECT goods FROM pod_notes WHERE id = ?').bind(note.id).first();
+      return reply({ note: { ...note, goods: JSON.parse(saved?.goods || '[]') }, drops: results });
     }
     if (note.finished && body.action !== 'finish') return reply({ error: 'This note is already complete.' }, 409);
     if (body.action === 'edit') {
-      const result = await db.prepare('UPDATE pod_notes SET sender = ?, address = ?, signature = ? WHERE id = ? AND finished = 0')
-        .bind(name, address, signature, note.id).run();
-      if (!result.meta.changes) return reply({ error: 'This note is already complete.' }, 409);
+      const result = await db.prepare('UPDATE pod_notes SET sender = ?, address = ?, signature = ?, goods = COALESCE(?, goods) WHERE id = ? AND finished = 0 AND (? IS NULL OR goods = ? OR NOT EXISTS (SELECT 1 FROM pod_drops WHERE note_id = pod_notes.id))')
+        .bind(name, address, signature, goods, note.id, goods, goods).run();
+      if (!result.meta.changes) return reply({ error: 'Reopen the note. Its collection goods may already be locked by a delivery.' }, 409);
     } else if (body.action === 'drop') {
       if (body.good !== true || !uuid.test(body.requestId || '')) return reply({ error: 'Confirm the goods condition before signing.' }, 400);
       await db.prepare('INSERT INTO pod_drops (note_id, receiver, address, signature, received_at, request_id) SELECT id, ?, ?, ?, ?, ? FROM pod_notes WHERE id = ? AND finished = 0 ON CONFLICT(request_id) DO NOTHING')
