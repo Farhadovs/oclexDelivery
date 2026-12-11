@@ -24,13 +24,17 @@ export async function connectBooks(env) {
   const oauth = await booksFetch('authorization', 'https://accounts.zoho.eu/oauth/v2/token', {
     method: 'POST',
     body: new URLSearchParams({
-      grant_type: 'refresh_token', client_id: env.ZOHO_BOOKS_CLIENT_ID,
-      client_secret: env.ZOHO_BOOKS_CLIENT_SECRET, refresh_token: env.ZOHO_BOOKS_REFRESH_TOKEN
+      grant_type: 'refresh_token', client_id: env.ZOHO_BOOKS_CLIENT_ID.trim(),
+      client_secret: env.ZOHO_BOOKS_CLIENT_SECRET.trim(), refresh_token: env.ZOHO_BOOKS_REFRESH_TOKEN.trim()
     }),
     signal: AbortSignal.timeout(12000)
   });
   const token = await oauth.json().catch(() => null);
-  if (!oauth.ok || !token?.access_token) throw new BooksError('Zoho Books authorization failed. Check the Books connection.');
+  if (!oauth.ok || !token?.access_token) {
+    const reasons = ['invalid_client', 'invalid_client_secret', 'invalid_code', 'invalid_grant', 'invalid_scope', 'access_denied'];
+    const reason = reasons.includes(token?.error) ? token.error : 'HTTP ' + oauth.status;
+    throw new BooksError('Zoho Books authorization failed (' + reason + '). Check the Books connection.');
+  }
 
   return async function books(path, { method = 'GET', data, form, query = {}, pdf = false } = {}) {
     const url = new URL('https://www.zohoapis.eu/books/v3/' + path);
