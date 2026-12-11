@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Courier Invoices | OCLEX</title>
+  <link rel="stylesheet" href="/assets/courier-invoices.css">
+  <script src="/assets/courier-invoices.js" defer></script>
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyDCu3lGD5AAGUirPUw5U1bahqf_j8psDfQ&libraries=places&region=GB" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="/tracking-admin">Back to Dispatch</a>
+      <img src="/assets/oclex-wordmark.svg" alt="OCLEX" width="150">
+      <h1>Courier invoices</h1>
+      <p id="connection" role="status">Checking your Dispatch access…</p>
+    </header>
+    <form id="invoice" hidden>
+      <section>
+        <h2>Bill to</h2>
+        <div class="grid">
+          <label>Customer or company name<input name="company" maxlength="100" required></label>
+          <label>Invoice email<input name="email" type="email" maxlength="254" required></label>
+          <label class="wide">Billing address<input name="billing" maxlength="100" required></label>
+        </div>
+      </section>
+      <section>
+        <h2>Courier job</h2>
+        <div class="grid">
+          <label>CX Load ID<input name="load" maxlength="50" required></label>
+          <label>Your CX reference<input value="280963" readonly></label>
+          <label class="wide">Collection address<input name="pickup" maxlength="250" autocomplete="off" list="pickup-options" required></label>
+          <datalist id="pickup-options"></datalist>
+          <label class="wide">Delivery address<input name="delivery" maxlength="250" autocomplete="off" list="delivery-options" required></label>
+          <datalist id="delivery-options"></datalist>
+          <label>Job date<input name="jobDate" type="date" required></label>
+          <label>Mileage<input name="mileage" type="number" min="0" max="99999" step=".01" required></label>
+        </div>
+      </section>
+      <section>
+        <h2>Payment</h2>
+        <div class="grid">
+          <label>Agreed total (£)<input name="amount" type="number" min=".01" max="999999.99" step=".01" required></label>
+          <label>Due date<input name="due" type="date" required></label>
+        </div>
+        <p>No VAT charged.</p>
+        <button type="submit">Create draft to preview</button>
+      </section>
+    </form>
+    <section id="review" hidden>
+      <h2 id="draft-title">Review invoice</h2>
+      <p id="recipient"></p>
+      <button id="preview" type="button">Open invoice PDF</button>
+      <form id="send" hidden>
+        <h3>Optional photos</h3>
+        <div class="grid">
+          <label>Collection photo<input name="collectionPhoto" type="file" accept="image/*"></label>
+          <label>Delivery photo<input name="deliveryPhoto" type="file" accept="image/*"></label>
+        </div>
+        <button type="submit">Send invoice</button>
+      </form>
+      <p id="draft-message" role="status"></p>
+      <button id="back" class="secondary" type="button">Back to invoices</button>
+    </section>
+    <section id="history" hidden>
+      <h2>Recent courier invoices</h2>
+      <ul id="invoice-list"></ul>
+    </section>
+    <p id="message" role="status"></p>
+  </main>
+</body>
+</html>

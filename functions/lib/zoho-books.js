@@ -1,0 +1,43 @@
+const keys = ['CLIENT_ID', 'CLIENT_SECRET', 'REFRESH_TOKEN', 'ORGANIZATION_ID', 'TEMPLATE_ID'];
+
+export function booksConfigured(env) {
+  return keys.every(key => env['ZOHO_BOOKS_' + key]?.trim()) &&
+    /^\d+$/.test(env.ZOHO_BOOKS_ORGANIZATION_ID) && /^\d+$/.test(env.ZOHO_BOOKS_TEMPLATE_ID);
+}
+
+export class BooksError extends Error {
+  constructor(message, rejected = false) {
+    super(message);
+    this.rejected = rejected;
+  }
+}
+
+export async function connectBooks(env) {
+  const oauth = await fetch('https://accounts.zoho.eu/oauth/v2/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'refresh_token', client_id: env.ZOHO_BOOKS_CLIENT_ID,
+      client_secret: env.ZOHO_BOOKS_CLIENT_SECRET, refresh_token: env.ZOHO_BOOKS_REFRESH_TOKEN
+    }),
+    signal: AbortSignal.timeout(12000)
+  });
+  const token = await oauth.json().catch(() => null);
+  if (!oauth.ok || !token?.access_token) throw new BooksError('Zoho Books authorization failed. Check the Books connection.');
+
+  return async function books(path, { method = 'GET', data, form, query = {}, pdf = false } = {}) {
+    const url = new URL('https://www.zohoapis.eu/books/v3/' + path);
+    url.search = new URLSearchParams({ organization_id: env.ZOHO_BOOKS_ORGANIZATION_ID, ...query });
+    const headers = { Authorization: 'Zoho-oauthtoken ' + token.access_token };
+    if (pdf) headers.Accept = 'application/pdf';
+    if (data) headers['Content-Type'] = 'application/json';
+    const response = await fetch(url, {
+      method, headers, body: form || (data && JSON.stringify(data)), signal: AbortSignal.timeout(18000)
+    });
+    if (pdf && response.ok && response.headers.get('content-type')?.includes('application/pdf')) return response;
+    const result = await response.json().catch(() => null);
+    if (response.ok && !pdf && result?.code === 0) return result;
+    const rejected = response.status < 500 && response.status !== 408 && result?.code != null && result.code !== 0;
+    const detail = rejected && typeof result.message === 'string' ? ' ' + result.message.slice(0, 230) : '';
+    throw new BooksError('Zoho Books could not complete the request.' + detail, rejected);
+  };
+}
