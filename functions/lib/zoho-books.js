@@ -28,6 +28,7 @@ export async function connectBooks(env) {
   };
   let oauth = await booksFetch('authorization', tokenUrl, {
     method: 'POST',
+    redirect: 'manual',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: new URLSearchParams(credentials).toString(),
     signal: AbortSignal.timeout(12000)
@@ -37,14 +38,18 @@ export async function connectBooks(env) {
     const form = new FormData();
     for (const [name, value] of Object.entries(credentials)) form.set(name, value);
     oauth = await booksFetch('authorization', tokenUrl, {
-      method: 'POST', headers: { Accept: 'application/json' }, body: form,
+      method: 'POST', headers: { Accept: 'application/json' }, body: form, redirect: 'manual',
       signal: AbortSignal.timeout(12000)
     });
     token = await oauth.json().catch(() => null);
   }
   if (!oauth.ok || !token?.access_token) {
     const reasons = ['invalid_client', 'invalid_client_secret', 'invalid_code', 'invalid_grant', 'invalid_scope', 'access_denied'];
-    const reason = reasons.includes(token?.error) ? token.error : 'HTTP ' + oauth.status;
+    const responseType = oauth.headers.get('content-type') || '';
+    const format = token ? 'JSON' : responseType.includes('html') ? 'HTML' :
+      responseType.includes('json') ? 'invalid JSON' : 'non-JSON';
+    const reason = reasons.includes(token?.error) ? token.error :
+      'HTTP ' + oauth.status + ', ' + format;
     throw new BooksError('Zoho Books authorization failed (' + reason + '). Check the Books connection.');
   }
 
