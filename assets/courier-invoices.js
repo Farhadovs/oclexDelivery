@@ -16,7 +16,7 @@ async function request(action, body) {
   const headers = new Headers({ Accept: action === 'pdf' ? 'application/pdf, application/json' : 'application/json' });
   if (body && action !== 'send') {
     headers.set('Content-Type', 'application/json');
-    body = JSON.stringify(Object.fromEntries(body));
+    body = JSON.stringify(body);
   }
   let response;
   try {
@@ -90,7 +90,10 @@ function showDraft(item) {
 invoiceForm.addEventListener('submit', event => {
   event.preventDefault();
   run(event.submitter, message, 'Creating the Zoho draft…', async () => {
-    const { invoice } = await request('draft', new FormData(invoiceForm));
+    const names = ['company', 'email', 'billing', 'load', 'pickup', 'delivery', 'jobDate', 'mileage', 'amount', 'due'];
+    const fields = Object.fromEntries(names.map(name => [name, invoiceForm.elements.namedItem(name).value]));
+    const { invoice } = await request('draft', fields);
+    if (!invoice?.load_id) throw new Error('Zoho did not return a draft. Check Recent courier invoices before retrying.');
     showDraft(invoice);
   });
 });
@@ -103,8 +106,7 @@ document.querySelector('#preview').addEventListener('click', event => {
     return;
   }
   tab.opener = null;
-  const data = new FormData();
-  data.set('load', draft.load_id);
+  const data = { load: draft.load_id };
   run(event.currentTarget, draftMessage, 'Loading the invoice PDF…', async () => {
     try {
       const pdf = await request('pdf', data);
