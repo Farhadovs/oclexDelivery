@@ -158,19 +158,20 @@ export async function onRequestPost({ request, env }) {
     const json = contentType.startsWith('application/json');
     const maxSize = json ? 16000 : maxPhotoBytes * 2 + 128000;
     if (Number(request.headers.get('Content-Length')) > maxSize) return reply({ error: 'Invoice details or attachments are too large.' }, 413);
-    let size = 0;
-    const bounded = request.body?.pipeThrough(new TransformStream({ transform(chunk, controller) {
-      size += chunk.byteLength;
-      if (size > maxSize) controller.error(new Error('Request is too large.'));
-      else controller.enqueue(chunk);
-    } }));
-    const body = new Response(bounded, { headers: { 'Content-Type': contentType } });
     let form;
     if (json && action !== 'send') {
-      const details = await body.json().catch(() => null);
+      const raw = await request.text();
+      if (raw.length > maxSize) return reply({ error: 'Invoice details are too large.' }, 413);
+      const details = JSON.parse(raw);
       if (details && typeof details === 'object' && !Array.isArray(details)) form = new Map(Object.entries(details));
     } else if (!json) {
-      form = await body.formData().catch(() => null);
+      let size = 0;
+      const bounded = request.body?.pipeThrough(new TransformStream({ transform(chunk, controller) {
+        size += chunk.byteLength;
+        if (size > maxSize) controller.error(new Error('Request is too large.'));
+        else controller.enqueue(chunk);
+      } }));
+      form = await new Response(bounded, { headers: { 'Content-Type': contentType } }).formData().catch(() => null);
     }
     if (!form) return reply({ error: 'Could not read the invoice request. Check the details and try again.' }, 400);
     if (action === 'draft') {
@@ -185,6 +186,7 @@ export async function onRequestPost({ request, env }) {
     const pdf = await books('invoices/pdf', { query: { invoice_ids: row.zoho_id }, pdf: true });
     return new Response(pdf.body, { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store' } });
   } catch (error) {
-    return reply({ error: error instanceof BooksError ? error.message : 'Courier invoicing could not complete the request. Check the invoice history and Zoho Books before retrying.' }, 502);
+    if (error instanceof SyntaxError) return reply({ error: 'Could not read the invoice request.' }, 400);
+    return reply({ error: error instanceof BooksError ? error.message : 'Courier invoicing could not complete the request. Check the invoice history and Zoho Books before retrying.' }, 424);
   }
 }

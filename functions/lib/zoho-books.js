@@ -12,8 +12,16 @@ export class BooksError extends Error {
   }
 }
 
+async function booksFetch(stage, url, options) {
+  try {
+    return await fetch(url, options);
+  } catch {
+    throw new BooksError('Could not reach Zoho Books during ' + stage + '. Check the invoice history before retrying.');
+  }
+}
+
 export async function connectBooks(env) {
-  const oauth = await fetch('https://accounts.zoho.eu/oauth/v2/token', {
+  const oauth = await booksFetch('authorization', 'https://accounts.zoho.eu/oauth/v2/token', {
     method: 'POST',
     body: new URLSearchParams({
       grant_type: 'refresh_token', client_id: env.ZOHO_BOOKS_CLIENT_ID,
@@ -30,7 +38,8 @@ export async function connectBooks(env) {
     const headers = { Authorization: 'Zoho-oauthtoken ' + token.access_token };
     if (pdf) headers.Accept = 'application/pdf';
     if (data) headers['Content-Type'] = 'application/json';
-    const response = await fetch(url, {
+    const stage = path.split('/').filter(part => !/^\d+$/.test(part)).join('/');
+    const response = await booksFetch(stage, url, {
       method, headers, body: form || (data && JSON.stringify(data)), signal: AbortSignal.timeout(18000)
     });
     if (pdf && response.ok && response.headers.get('content-type')?.includes('application/pdf')) return response;
@@ -38,6 +47,6 @@ export async function connectBooks(env) {
     if (response.ok && !pdf && result?.code === 0) return result;
     const rejected = response.status < 500 && response.status !== 408 && result?.code != null && result.code !== 0;
     const detail = rejected && typeof result.message === 'string' ? ' ' + result.message.slice(0, 230) : '';
-    throw new BooksError('Zoho Books could not complete the request.' + detail, rejected);
+    throw new BooksError('Zoho Books failed during ' + stage + ' (HTTP ' + response.status + ').' + detail, rejected);
   };
 }
