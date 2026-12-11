@@ -153,24 +153,31 @@ export async function onRequestPost({ request, env }) {
       const { results } = await db.prepare('SELECT load_id, company, email, amount, state, number, zoho_id IS NOT NULL AS has_pdf FROM courier_invoices ORDER BY created DESC LIMIT 50').all();
       return reply({ configured, invoices: results });
     }
-    const headers = new Headers(request.headers);
-    const maxSize = maxPhotoBytes * 2 + 128000;
-    if (Number(headers.get('Content-Length')) > maxSize) return reply({ error: 'Attachments are too large.' }, 413);
+    if (!['draft', 'pdf', 'send'].includes(action)) return reply({ error: 'Unknown invoice action.' }, 400);
+    const contentType = request.headers.get('Content-Type') || '';
+    const json = contentType.startsWith('application/json');
+    const maxSize = json ? 16000 : maxPhotoBytes * 2 + 128000;
+    if (Number(request.headers.get('Content-Length')) > maxSize) return reply({ error: 'Invoice details or attachments are too large.' }, 413);
     let size = 0;
     const bounded = request.body?.pipeThrough(new TransformStream({ transform(chunk, controller) {
       size += chunk.byteLength;
-      if (size > maxSize) controller.error(new Error('Attachments are too large.'));
+      if (size > maxSize) controller.error(new Error('Request is too large.'));
       else controller.enqueue(chunk);
     } }));
-    const form = await new Response(bounded, { headers: { 'Content-Type': headers.get('Content-Type') || '' } }).formData()
-      .catch(() => null);
-    if (!form) return reply({ error: 'Could not read the form. Check the photo sizes and try again.' }, 400);
+    const body = new Response(bounded, { headers: { 'Content-Type': contentType } });
+    let form;
+    if (json && action !== 'send') {
+      const details = await body.json().catch(() => null);
+      if (details && typeof details === 'object' && !Array.isArray(details)) form = new Map(Object.entries(details));
+    } else if (!json) {
+      form = await body.formData().catch(() => null);
+    }
+    if (!form) return reply({ error: 'Could not read the invoice request. Check the details and try again.' }, 400);
     if (action === 'draft') {
       const details = draftDetails(form);
       if (!details) return reply({ error: 'Enter valid invoice details, mileage and total.' }, 400);
       return await saveDraft(db, await connectBooks(env), env, details);
     }
-    if (!['pdf', 'send'].includes(action)) return reply({ error: 'Unknown invoice action.' }, 400);
     const row = await db.prepare('SELECT * FROM courier_invoices WHERE load_id = ?').bind(String(form.get('load') || '')).first();
     if (!row?.zoho_id) return reply({ error: 'Invoice draft not found.' }, 404);
     const books = await connectBooks(env);

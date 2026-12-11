@@ -13,10 +13,24 @@ for (const name of ['jobDate', 'due']) invoiceForm.elements[name].value = today;
 invoiceForm.elements.due.min = today;
 
 async function request(action, body) {
-  const response = await fetch('/api/courier-invoices?action=' + action, { method: 'POST', body, cache: 'no-store' });
-  if (response.ok && action === 'pdf') return response.blob();
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  const headers = new Headers({ Accept: action === 'pdf' ? 'application/pdf, application/json' : 'application/json' });
+  if (body && action !== 'send') {
+    headers.set('Content-Type', 'application/json');
+    body = JSON.stringify(Object.fromEntries(body));
+  }
+  let response;
+  try {
+    response = await fetch('/api/courier-invoices?action=' + action, { method: 'POST', headers, body, cache: 'no-store' });
+  } catch {
+    throw new Error('Could not reach courier invoicing. Check Recent courier invoices before trying again.');
+  }
+  const type = response.headers.get('Content-Type') || '';
+  if (response.ok && action === 'pdf' && type.includes('application/pdf')) return response.blob();
+  const result = type.includes('application/json') ? await response.json().catch(() => null) : null;
+  if (!response.ok || !result || action === 'pdf') {
+    throw new Error(result?.error || 'Courier invoicing returned an unexpected response (HTTP ' +
+      response.status + '). Check Recent courier invoices before trying again.');
+  }
   return result;
 }
 
