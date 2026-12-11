@@ -5,6 +5,7 @@ const sendForm = document.querySelector('#send');
 const message = document.querySelector('#message');
 const draftMessage = document.querySelector('#draft-message');
 const connection = document.querySelector('#connection');
+const checkConnection = document.querySelector('#check-connection');
 const amount = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 let draft;
@@ -48,10 +49,16 @@ async function run(control, output, pending, action) {
   }
 }
 
+checkConnection.addEventListener('click', () => run(checkConnection, connection, 'Checking Zoho Books…', async () => {
+  const { connected } = await request('check-connection');
+  if (!connected) throw new Error('Could not verify the Zoho Books connection.');
+  connection.textContent = 'Connected to Zoho Books.';
+}));
+
 async function refresh() {
   const { configured, invoices } = await request('list');
   connection.textContent = configured ? '' : 'Zoho Books is waiting for its connection and Courier invoice template.';
-  invoiceForm.hidden = historyPanel.hidden = !configured;
+  invoiceForm.hidden = historyPanel.hidden = checkConnection.hidden = !configured;
   const list = document.querySelector('#invoice-list');
   list.replaceChildren();
   for (const item of invoices) {

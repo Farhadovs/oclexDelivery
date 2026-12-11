@@ -148,6 +148,11 @@ export async function onRequestPost({ request, env }) {
     const configured = booksConfigured(env);
     if (!configured && action === 'list') return reply({ configured, invoices: [] });
     if (!configured) return reply({ error: 'Connect Zoho Books and set the Courier invoice template first.' }, 503);
+    if (action === 'check-connection') {
+      const books = await connectBooks(env);
+      await books('invoices', { query: { per_page: '1' } });
+      return reply({ connected: true });
+    }
     await db.prepare("CREATE TABLE IF NOT EXISTS courier_invoices (load_id TEXT PRIMARY KEY, company TEXT NOT NULL, email TEXT NOT NULL, amount REAL NOT NULL, state TEXT NOT NULL, zoho_id TEXT, number TEXT, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)").run();
     if (action === 'list') {
       const { results } = await db.prepare('SELECT load_id, company, email, amount, state, number, zoho_id IS NOT NULL AS has_pdf FROM courier_invoices ORDER BY created DESC LIMIT 50').all();
