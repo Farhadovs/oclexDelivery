@@ -16,16 +16,18 @@ function date(value) {
 }
 
 function draftDetails(form) {
-  const input = (key, max) => {
-    const value = form.get(key);
-    return typeof value === 'string' && value.trim().length <= max ? value.trim() : '';
+  const input = (key, max, uppercase = false) => {
+    const raw = form.get(key);
+    if (typeof raw !== 'string') return '';
+    const value = uppercase ? raw.trim().toUpperCase() : raw.trim();
+    return value.length <= max ? value : '';
   };
-  const load = input('load', 50).toUpperCase();
-  const company = input('company', 100);
+  const load = input('load', 50, true);
+  const company = input('company', 100, true);
   const email = input('email', 254);
-  const billing = input('billing', 100);
-  const pickup = input('pickup', 250);
-  const delivery = input('delivery', 250);
+  const billing = input('billing', 100, true);
+  const pickup = input('pickup', 250, true);
+  const delivery = input('delivery', 250, true);
   const jobDate = input('jobDate', 10);
   const due = input('due', 10);
   const mileage = input('mileage', 9);
@@ -68,9 +70,9 @@ async function saveDraft(db, books, env, details) {
       customer_id: String(customer.contact_id), template_id: env.ZOHO_BOOKS_TEMPLATE_ID,
       reference_number: load, date: issued, due_date: due, is_inclusive_tax: false,
       line_items: [{
-        name: 'Courier delivery', quantity: 1, rate: amount,
-        description: ['Job date: ' + jobDate, 'CX Load ID: ' + load, 'CX reference: ' + driverReference,
-          'Collection: ' + pickup, 'Delivery: ' + delivery, 'Mileage: ' + mileage + ' miles'].join('\n')
+        name: 'COURIER DELIVERY', quantity: 1, rate: amount,
+        description: ['JOB DATE: ' + jobDate, 'CX LOAD ID: ' + load, 'CX REFERENCE: ' + driverReference,
+          'COLLECTION: ' + pickup, 'DELIVERY: ' + delivery, 'MILEAGE: ' + mileage + ' MILES'].join('\n')
       }]
     } })).invoice;
     if (!numericId.test(invoice?.invoice_id || '')) throw new BooksError('Zoho Books did not return an invoice ID.');

@@ -23,3 +23,5 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 #invoice-list button { display: block; margin-top: .35rem; }
 [hidden] { display: none !important; }
 @media (max-width: 560px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+#invoice input:is([name="company"], [name="billing"], [name="load"], [name="pickup"], [name="delivery"]) { text-transform: uppercase; }
