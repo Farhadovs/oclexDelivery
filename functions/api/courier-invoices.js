@@ -149,7 +149,7 @@ export async function onRequestPost({ request, env }) {
     if (!configured && action === 'list') return reply({ configured, invoices: [] });
     if (!configured) return reply({ error: 'Connect Zoho Books and set the Courier invoice template first.' }, 503);
     if (action === 'check-connection') {
-      const books = await connectBooks(env);
+      const books = await connectBooks(env, { diagnose: true });
       await books('invoices', { query: { per_page: '1' } });
       return reply({ connected: true });
     }

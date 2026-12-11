@@ -20,7 +20,7 @@ async function booksFetch(stage, url, options) {
   }
 }
 
-export async function connectBooks(env) {
+export async function connectBooks(env, { diagnose = false } = {}) {
   const tokenUrl = 'https://accounts.zoho.eu/oauth/v2/token';
   const credentials = {
     grant_type: 'refresh_token', client_id: env.ZOHO_BOOKS_CLIENT_ID.trim(),
@@ -48,9 +48,26 @@ export async function connectBooks(env) {
     const responseType = oauth.headers.get('content-type') || '';
     const format = token ? 'JSON' : responseType.includes('html') ? 'HTML' :
       responseType.includes('json') ? 'invalid JSON' : 'non-JSON';
+    let diagnostic = '';
+    if (diagnose && oauth.status === 400 && format === 'HTML') {
+      const probe = await booksFetch('authorization probe', tokenUrl, {
+        method: 'POST', redirect: 'manual',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: new URLSearchParams({
+          grant_type: 'refresh_token', client_id: 'diagnostic',
+          client_secret: 'diagnostic', refresh_token: 'diagnostic'
+        }).toString(),
+        signal: AbortSignal.timeout(8000)
+      });
+      const result = await probe.json().catch(() => null);
+      const probeType = probe.headers.get('content-type')?.includes('text/html') ? 'HTML' : 'non-HTML';
+      diagnostic = result?.error === 'invalid_client' ?
+        ' The comparison request reached Zoho and returned invalid_client.' :
+        ' The comparison request returned HTTP ' + probe.status + ', ' + probeType + '.';
+    }
     const reason = reasons.includes(token?.error) ? token.error :
       'HTTP ' + oauth.status + ', ' + format;
-    throw new BooksError('Zoho Books authorization failed (' + reason + '). Check the Books connection.');
+    throw new BooksError('Zoho Books authorization failed (' + reason + '). Check the Books connection.' + diagnostic);
   }
 
   return async function books(path, { method = 'GET', data, form, query = {}, pdf = false } = {}) {
