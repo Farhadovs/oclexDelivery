@@ -23,10 +23,11 @@ async function booksFetch(stage, url, options) {
 export async function connectBooks(env) {
   const oauth = await booksFetch('authorization', 'https://accounts.zoho.eu/oauth/v2/token', {
     method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
     body: new URLSearchParams({
       grant_type: 'refresh_token', client_id: env.ZOHO_BOOKS_CLIENT_ID.trim(),
       client_secret: env.ZOHO_BOOKS_CLIENT_SECRET.trim(), refresh_token: env.ZOHO_BOOKS_REFRESH_TOKEN.trim()
-    }),
+    }).toString(),
     signal: AbortSignal.timeout(12000)
   });
   const token = await oauth.json().catch(() => null);
