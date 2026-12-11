@@ -21,16 +21,27 @@ async function booksFetch(stage, url, options) {
 }
 
 export async function connectBooks(env) {
-  const oauth = await booksFetch('authorization', 'https://accounts.zoho.eu/oauth/v2/token', {
+  const tokenUrl = 'https://accounts.zoho.eu/oauth/v2/token';
+  const credentials = {
+    grant_type: 'refresh_token', client_id: env.ZOHO_BOOKS_CLIENT_ID.trim(),
+    client_secret: env.ZOHO_BOOKS_CLIENT_SECRET.trim(), refresh_token: env.ZOHO_BOOKS_REFRESH_TOKEN.trim()
+  };
+  let oauth = await booksFetch('authorization', tokenUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-    body: new URLSearchParams({
-      grant_type: 'refresh_token', client_id: env.ZOHO_BOOKS_CLIENT_ID.trim(),
-      client_secret: env.ZOHO_BOOKS_CLIENT_SECRET.trim(), refresh_token: env.ZOHO_BOOKS_REFRESH_TOKEN.trim()
-    }).toString(),
+    body: new URLSearchParams(credentials).toString(),
     signal: AbortSignal.timeout(12000)
   });
-  const token = await oauth.json().catch(() => null);
+  let token = await oauth.json().catch(() => null);
+  if (oauth.status === 400 && !token?.error) {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(credentials)) form.set(name, value);
+    oauth = await booksFetch('authorization', tokenUrl, {
+      method: 'POST', headers: { Accept: 'application/json' }, body: form,
+      signal: AbortSignal.timeout(12000)
+    });
+    token = await oauth.json().catch(() => null);
+  }
   if (!oauth.ok || !token?.access_token) {
     const reasons = ['invalid_client', 'invalid_client_secret', 'invalid_code', 'invalid_grant', 'invalid_scope', 'access_denied'];
     const reason = reasons.includes(token?.error) ? token.error : 'HTTP ' + oauth.status;
