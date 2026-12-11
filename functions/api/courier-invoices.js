@@ -3,6 +3,7 @@ import { reply } from '../lib/tracking.js';
 import { booksConfigured, BooksError, connectBooks } from '../lib/zoho-books.js';
 
 const driverReference = '280963';
+const courierSender = 'courier@oclex.co.uk';
 const maxPhotoBytes = 4 * 1024 * 1024;
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 const numericId = /^\d+$/;
@@ -108,16 +109,24 @@ async function emailInvoice(db, books, row, form) {
     photos.append('attachments', file, label.replace('Photo', '') + '.' + extension);
     count++;
   }
-  const data = { to_mail_ids: [row.email], subject: 'OCLEX Courier invoice ' + row.number,
+  const emailPath = 'invoices/' + row.zoho_id + '/email';
+  const { data: emailOptions } = await books(emailPath);
+  const senders = emailOptions?.from_emails;
+  const sender = Array.isArray(senders) && senders.find(option =>
+    option?.email?.trim().toLowerCase() === courierSender && numericId.test(option.organization_contact_id || '')
+  );
+  if (!sender) return reply({ error: 'Zoho Books must list courier@oclex.co.uk as a sender before this invoice can be emailed.' }, 409);
+  const data = { send_from_org_email_id: false, from_address_id: String(sender.organization_contact_id),
+    to_mail_ids: [row.email], subject: 'OCLEX Courier invoice ' + row.number,
     body: 'Hello,<br><br>Please find your OCLEX courier invoice attached.<br><br>Thank you for your business.<br>OCLEX Courier' };
   const claim = await db.prepare("UPDATE courier_invoices SET state = 'sending' WHERE load_id = ? AND state = 'draft'").bind(row.load_id).run();
   if (!claim.meta.changes) return reply({ error: 'This invoice is already being processed. Refresh the invoice history.' }, 409);
   try {
     if (count) {
       photos.set('JSONString', JSON.stringify(data));
-      await books('invoices/' + row.zoho_id + '/email', { method: 'POST', form: photos });
+      await books(emailPath, { method: 'POST', form: photos });
     } else {
-      await books('invoices/' + row.zoho_id + '/email', { method: 'POST', data });
+      await books(emailPath, { method: 'POST', data });
     }
   } catch (error) {
     if (error.rejected) await db.prepare("UPDATE courier_invoices SET state = 'draft' WHERE load_id = ?").bind(row.load_id).run();
